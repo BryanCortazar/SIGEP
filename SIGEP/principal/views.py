@@ -1,38 +1,43 @@
 import re
 from datetime import timedelta
 
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import authenticate, get_user_model, login, logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import SetPasswordForm
+from django.contrib.auth.password_validation import validate_password
 from django.contrib.auth.tokens import default_token_generator
+from django.core.exceptions import ValidationError
+from django.core.validators import validate_email
 from django.shortcuts import redirect, render
 from django.urls import NoReverseMatch, reverse
 from django.utils import timezone
 from django.utils.encoding import force_str
-from django.utils.http import urlsafe_base64_decode
+from django.utils.crypto import constant_time_compare
+from django.utils.http import url_has_allowed_host_and_scheme, urlsafe_base64_decode
+from django.views.decorators.debug import sensitive_post_parameters
 
-try:
-    from .models import SolicitudRecuperacionCuenta
-except Exception:
-    SolicitudRecuperacionCuenta = None
+from .backends import minutos_de_bloqueo
+from .correo import enviar_enlace_password
+from .models import SolicitudRecuperacionCuenta
+from .red import ip_cliente
 
 
 User = get_user_model()
 
-ADMIN_CODE = "CODIGO-ELIMINADO-A"
-COOR_CODE = "CODIGO-ELIMINADO-C"
+MAX_RECUPERACIONES_POR_HORA = 3
 
 
 def _role_options():
-    if hasattr(User, "Rol"):
-        return list(User.Rol.choices)
+    """
+    Roles disponibles en el registro público. ADMIN nunca aparece; los roles con
+    código solo aparecen si el código está configurado en .env.
+    """
     return [
-        ("PART", "Participante"),
-        ("PON", "Ponente"),
-        ("EVAL", "Evaluador/Jurado"),
-        ("COOR", "Coordinador"),
-        ("ADMIN", "Administrador"),
+        (valor, etiqueta)
+        for valor, etiqueta in User.Rol.choices
+        if valor in ("PART", "PON") or settings.CODIGOS_REGISTRO.get(valor)
     ]
 
 
@@ -79,9 +84,19 @@ def _redirect_por_rol(user):
     return redirect("principal:dashboard")
 
 
+def _next_seguro(request) -> str:
+    """Devuelve ?next= solo si apunta a este mismo sitio."""
+    destino = request.POST.get("next") or request.GET.get("next") or ""
+    es_local = url_has_allowed_host_and_scheme(
+        destino, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+    )
+    return destino if es_local else ""
+
+
 def _render_login(request, form_data=None):
     return render(request, "principal/login.html", {
         "form_data": form_data or {},
+        "next": _next_seguro(request),
     })
 
 
@@ -89,6 +104,7 @@ def _render_registrar(request, form_data=None):
     return render(request, "principal/registrar.html", {
         "form_data": form_data or {},
         "role_options": _role_options(),
+        "roles_con_codigo": list(settings.CODIGOS_REGISTRO),
     })
 
 
@@ -102,6 +118,7 @@ def dashboard(request):
     return render(request, "principal/index.html")
 
 
+@sensitive_post_parameters("password")
 def login_view(request):
     if request.method == "GET":
         return _render_login(request)
@@ -115,27 +132,26 @@ def login_view(request):
         messages.error(request, "Ingresa tu usuario o correo y tu contraseña.")
         return _render_login(request, form_data)
 
-    if "@" in username_or_email:
-        user_obj = User.objects.filter(email__iexact=username_or_email).first()
-        if not user_obj:
-            messages.error(request, "No existe una cuenta asociada a ese correo.")
-            return _render_login(request, form_data)
-        user = authenticate(request, username=user_obj.username, password=password)
-    else:
-        user = authenticate(request, username=username_or_email, password=password)
+    # El backend acepta usuario o correo, bloquea intentos repetidos y rechaza cuentas inactivas.
+    user = authenticate(request, username=username_or_email, password=password)
 
     if user is None:
-        messages.error(request, "Credenciales incorrectas. Verifica tus datos.")
-        return _render_login(request, form_data)
-
-    if not user.is_active:
-        messages.error(request, "Tu cuenta está desactivada. Contacta al administrador.")
+        if getattr(request, "login_bloqueado", False):
+            messages.error(
+                request,
+                f"Demasiados intentos fallidos. Espera {minutos_de_bloqueo()} minutos e inténtalo de nuevo.",
+            )
+        else:
+            # Mismo mensaje en todos los casos para no revelar qué cuentas existen.
+            messages.error(request, "Credenciales incorrectas o cuenta inactiva. Verifica tus datos.")
         return _render_login(request, form_data)
 
     login(request, user)
-    return _redirect_por_rol(user)
+    destino = _next_seguro(request)
+    return redirect(destino) if destino else _redirect_por_rol(user)
 
 
+@sensitive_post_parameters("password", "confirm_password", "admin_code")
 def registrar_view(request):
     if request.method == "GET":
         return _render_registrar(request)
@@ -155,14 +171,15 @@ def registrar_view(request):
         "apellido_materno": apellido_materno,
         "email": email,
         "rol": rol,
-        "admin_code": admin_code,
     }
 
     if not nombres or not apellido_paterno or not email or not password or not confirm or not rol:
         messages.error(request, "Completa todos los campos obligatorios.")
         return _render_registrar(request, form_data)
 
-    if "@" not in email:
+    try:
+        validate_email(email)
+    except ValidationError:
         messages.error(request, "Ingresa un correo electrónico válido.")
         return _render_registrar(request, form_data)
 
@@ -175,12 +192,15 @@ def registrar_view(request):
         messages.error(request, "Selecciona un rol válido.")
         return _render_registrar(request, form_data)
 
-    if rol == "ADMIN" and admin_code != ADMIN_CODE:
-        messages.error(request, "Código de administrador inválido. No tienes autorización.")
+    codigo = settings.CODIGOS_REGISTRO.get(rol)
+    if codigo and not constant_time_compare(admin_code, codigo):
+        messages.error(request, "Código de autorización inválido.")
         return _render_registrar(request, form_data)
 
-    if rol == "COOR" and admin_code != COOR_CODE:
-        messages.error(request, "Código de coordinador inválido. No tienes autorización.")
+    try:
+        validate_password(password, User(email=email, first_name=nombres, last_name=apellido_paterno))
+    except ValidationError as exc:
+        messages.error(request, "Contraseña no válida: " + " ".join(exc.messages))
         return _render_registrar(request, form_data)
 
     if User.objects.filter(email__iexact=email).exists():
@@ -189,27 +209,15 @@ def registrar_view(request):
 
     username = _generate_unique_username(email)
 
-    user = User.objects.create_user(
+    User.objects.create_user(
         username=username,
         email=email,
         password=password,
+        nombres=nombres,
+        apellido_paterno=apellido_paterno,
+        apellido_materno=apellido_materno,
+        rol=rol,
     )
-
-    # Compatibilidad con modelo antiguo y nuevo
-    if hasattr(user, "nombres"):
-        user.nombres = nombres
-    if hasattr(user, "apellido_paterno"):
-        user.apellido_paterno = apellido_paterno
-    if hasattr(user, "apellido_materno"):
-        user.apellido_materno = apellido_materno
-
-    user.first_name = nombres
-    user.last_name = " ".join(part for part in [apellido_paterno, apellido_materno] if part).strip()
-
-    if hasattr(user, "rol"):
-        user.rol = rol
-
-    user.save()
 
     messages.success(request, "Usuario registrado correctamente. Ahora puedes iniciar sesión.")
     return redirect("principal:login")
@@ -228,37 +236,42 @@ def recuperar_cuenta_view(request):
 
     ok_msg = "Si el correo está registrado, recibirás instrucciones para recuperar tu cuenta."
 
-    user = User.objects.filter(email__iexact=email).first()
-    if not user:
-        messages.success(request, ok_msg)
-        return _render_recuperar(request, form_data)
-
-    if SolicitudRecuperacionCuenta is not None:
-        expira_en = timezone.now() + timedelta(minutes=30)
-        defaults = {
-            "expira_en": expira_en,
-            "ip_origen": request.META.get("REMOTE_ADDR"),
-            "user_agent": (request.META.get("HTTP_USER_AGENT") or "")[:255],
-        }
-        try:
+    user = User.objects.filter(email__iexact=email, is_active=True).first()
+    if user is not None:
+        ahora = timezone.now()
+        recientes = SolicitudRecuperacionCuenta.objects.filter(
+            usuario=user, creado_en__gte=ahora - timedelta(hours=1)
+        ).count()
+        if recientes < MAX_RECUPERACIONES_POR_HORA:
             SolicitudRecuperacionCuenta.objects.create(
                 usuario=user,
-                **defaults,
+                expira_en=ahora + timedelta(seconds=settings.PASSWORD_RESET_TIMEOUT),
+                ip_origen=ip_cliente(request),
+                user_agent=(request.META.get("HTTP_USER_AGENT") or "")[:255],
             )
-        except TypeError:
-            SolicitudRecuperacionCuenta.objects.create(usuario=user, expira_en=expira_en)
+            enviar_enlace_password(
+                request, user,
+                "SIGEP | Recupera tu cuenta",
+                "Recibimos una solicitud para restablecer tu contraseña. Si no fuiste tú, "
+                "ignora este correo. Para continuar, entra al siguiente enlace:",
+            )
 
+    # Misma respuesta exista o no la cuenta.
     messages.success(request, ok_msg)
     return _render_recuperar(request, form_data)
 
 
 @login_required
 def salir(request):
+    # Solo por POST: con GET, cualquier página externa podría cerrar la sesión.
+    if request.method != "POST":
+        return _redirect_por_rol(request.user)
     logout(request)
     messages.success(request, "Sesión cerrada correctamente.")
     return redirect("principal:login")
 
 
+@sensitive_post_parameters("new_password1", "new_password2")
 def set_password(request, uidb64, token):
     try:
         uid = force_str(urlsafe_base64_decode(uidb64))
@@ -274,6 +287,9 @@ def set_password(request, uidb64, token):
         form = SetPasswordForm(user, request.POST)
         if form.is_valid():
             form.save()
+            SolicitudRecuperacionCuenta.objects.filter(usuario=user, activo=True).update(
+                activo=False, usado_en=timezone.now()
+            )
             messages.success(request, "Contraseña establecida correctamente. Ya puedes iniciar sesión.")
             return redirect("principal:login")
     else:

@@ -94,6 +94,7 @@
 
             <form method="POST" action="{% url 'principal:login' %}" class="space-y-4">
                 {% csrf_token %}
+                {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
 
                 <div class="space-y-1">
                     <label class="text-sm font-medium">Usuario o correo</label>

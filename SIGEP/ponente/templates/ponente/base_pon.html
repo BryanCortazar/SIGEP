@@ -221,10 +221,10 @@
                   class="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-100 text-sm font-medium">
             Cancelar
           </button>
-          <a href="{% url 'principal:logout' %}"
+          <form method="post" action="{% url 'principal:logout' %}">{% csrf_token %}<button type="submit" 
              class="px-4 py-2 rounded-xl bg-red-600 text-white hover:bg-red-700 text-sm font-medium">
             Sí, cerrar sesión
-          </a>
+          </button></form>
         </div>
       </div>
     </div>

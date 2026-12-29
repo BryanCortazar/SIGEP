@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-import csv
-import os
 from collections import Counter
 from datetime import datetime, timedelta
 from functools import wraps
@@ -15,7 +13,6 @@ from django.contrib.auth.models import Group, Permission
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
-from django.core.mail import send_mail
 from django.apps import apps
 from django.contrib.contenttypes.models import ContentType
 from django.db import transaction
@@ -25,8 +22,10 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.text import slugify
-from django.utils.encoding import force_bytes
-from django.utils.http import urlsafe_base64_encode
+
+from principal.correo import enlace_password, enviar_enlace_password
+from principal.exportacion import EscritorCSV
+from principal.validadores import ValidadorArchivo
 
 from .models import AuditoriaLog, ConfiguracionSistema, Evento
 from .utils_auditoria import infer_audit_action_type, infer_audit_modulo, infer_audit_result, registrar_auditoria
@@ -278,13 +277,6 @@ def _set_full_name(u: User, full_name: str) -> None:
     # Compatible: usamos first_name como "nombre completo"
     if hasattr(u, "first_name"):
         u.first_name = full_name
-
-
-def _client_ip(request: HttpRequest) -> str | None:
-    xff = request.META.get("HTTP_X_FORWARDED_FOR")
-    if xff:
-        return xff.split(",")[0].strip()
-    return request.META.get("REMOTE_ADDR")
 
 
 def _audit(request: HttpRequest, accion: str, **kwargs) -> None:
@@ -778,33 +770,19 @@ def crear_usuario(request: HttpRequest):
 
     _audit(request, f"USUARIOS | CREAR (DASHBOARD) | {u.username} ({u.email}) rol={rol}")
 
-    # Intentar mandar mail con set_password
-    try:
-        from django.contrib.auth.tokens import default_token_generator
-
-        uidb64 = urlsafe_base64_encode(force_bytes(u.pk))
-        token = default_token_generator.make_token(u)
-        setpass_path = reverse("principal:set_password", kwargs={"uidb64": uidb64, "token": token})
-        setpass_url = request.build_absolute_uri(setpass_path)
-
-        subject = "SIGEP | Establece tu contraseña"
-        body = (
-            f"Hola {nombre},\n\n"
-            f"Se ha creado tu cuenta en SIGEP con el rol: {rol}.\n"
-            f"Para establecer tu contraseña, entra al siguiente enlace:\n\n"
-            f"{setpass_url}\n\n"
-            f"— SIGEP"
-        )
-
-        from_email = getattr(settings, "DEFAULT_FROM_EMAIL", None)
-        send_mail(subject, body, from_email, [email], fail_silently=False)
+    enviado = enviar_enlace_password(
+        request, u,
+        "SIGEP | Establece tu contraseña",
+        f"Se creó tu cuenta en SIGEP con el rol {_role_label(rol)}. "
+        "Para establecer tu contraseña, entra al siguiente enlace:",
+    )
+    if enviado:
         messages.success(request, f"Usuario creado. Se envió un correo a {email} para establecer contraseña.")
-    except Exception:
-        # Si aún no tienes implementada la vista principal:set_password o no hay correo configurado
+    else:
         messages.warning(
             request,
-            "Usuario creado, pero no fue posible enviar el correo para establecer contraseña. "
-            "Verifica la configuración de correo y/o la ruta principal:set_password."
+            "Usuario creado, pero no se pudo enviar el correo. Entrégale este enlace de un solo uso "
+            f"por un medio seguro: {enlace_password(request, u)}",
         )
 
     return redirect("administrador:dashboard")
@@ -826,6 +804,11 @@ def usuarios(request: HttpRequest):
             return redirect("administrador:usuarios")
 
         u = get_object_or_404(User, pk=user_id)
+
+        if u.is_superuser and not request.user.is_superuser:
+            _audit(request, f"USUARIOS | DENEGADO | intento de modificar al superusuario {u.username}")
+            messages.error(request, "Solo un superusuario puede modificar a otro superusuario.")
+            return redirect("administrador:usuarios")
 
         if accion == "toggle":
             if u.pk == request.user.pk:
@@ -1200,7 +1183,7 @@ def auditoria_export_csv(request: HttpRequest):
     rows, filtros = _get_filtered_audit_rows(request, limit=None)
     response = HttpResponse(content_type="text/csv; charset=utf-8")
     response["Content-Disposition"] = 'attachment; filename="auditoria_sigep.csv"'
-    writer = csv.writer(response)
+    writer = EscritorCSV(response)
 
     writer.writerow([
         "id", "fecha", "usuario", "email", "modulo", "accion_tipo", "resultado",
@@ -1233,7 +1216,7 @@ def auditoria_export_csv(request: HttpRequest):
 def reporte_csv(request: HttpRequest):
     response = HttpResponse(content_type="text/csv; charset=utf-8")
     response["Content-Disposition"] = 'attachment; filename="reporte_sigep.csv"'
-    writer = csv.writer(response)
+    writer = EscritorCSV(response)
 
     writer.writerow(["SIGEP | REPORTE GENERAL"])
     writer.writerow(["Generado", timezone.localtime(timezone.now()).strftime("%Y-%m-%d %H:%M:%S")])
@@ -1381,10 +1364,6 @@ def perfil_actualizar(request: HttpRequest):
         messages.error(request, "Acción inválida.")
         return redirect("administrador:configuracion")
 
-    allowed_content_types = {"image/png", "image/jpeg"}
-    allowed_exts = {".png", ".jpg", ".jpeg"}
-    max_size = 5 * 1024 * 1024
-
     username = (request.POST.get("username") or request.user.username or "").strip()
     email = (request.POST.get("email") or getattr(request.user, "email", "") or "").strip().lower()
     first_name = (request.POST.get("first_name") or getattr(request.user, "first_name", "") or "").strip()
@@ -1440,16 +1419,10 @@ def perfil_actualizar(request: HttpRequest):
         update_fields.append("telefono")
 
     if foto:
-        ext = os.path.splitext(foto.name)[1].lower()
-        content_type = getattr(foto, "content_type", "") or ""
-        if ext not in allowed_exts or content_type not in allowed_content_types:
-            messages.error(request, "La foto debe estar en formato PNG o JPG/JPEG.")
-            return redirect("administrador:configuracion")
-        if foto.size > max_size:
-            messages.error(request, "La foto no debe superar los 5 MB.")
-            return redirect("administrador:configuracion")
-        if not hasattr(request.user, "foto"):
-            messages.error(request, "Tu modelo de usuario aún no tiene el campo 'foto'.")
+        try:
+            ValidadorArchivo(("png", "jpg", "jpeg"), 5)(foto)
+        except ValidationError as exc:
+            messages.error(request, "Foto no válida. " + " ".join(exc.messages))
             return redirect("administrador:configuracion")
 
         request.user.foto = foto
@@ -1518,6 +1491,8 @@ def perfil_cambiar_password(request: HttpRequest):
 # =========================
 @login_required
 def salir(request: HttpRequest):
-    _audit(request, "AUTENTICACION | LOGOUT", modulo="AUTENTICACION", accion_tipo="LOGOUT", entidad="Sesion", resultado="EXITOSO")
+    # Solo por POST. La señal user_logged_out ya deja el registro en la bitácora.
+    if request.method != "POST":
+        return redirect("administrador:dashboard")
     logout(request)
     return redirect("principal:login")

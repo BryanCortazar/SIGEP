@@ -12,21 +12,109 @@ https://docs.djangoproject.com/en/6.0/ref/settings/
 
 from pathlib import Path
 import os
+import sys
+
+from django.core.exceptions import ImproperlyConfigured
+from django.utils.csp import CSP
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
-# Quick-start development settings - unsuitable for production
-# See https://docs.djangoproject.com/en/6.0/howto/deployment/checklist/
+# ==============================
+# VARIABLES DE ENTORNO
+# ==============================
+# Los valores sensibles viven en el archivo .env (junto a la carpeta del proyecto),
+# que no se sube a Git. Consulta .env.example.
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'CLAVE_ELIMINADA'
+def _cargar_env(ruta):
+    if not ruta.exists():
+        return
+    for linea in ruta.read_text(encoding="utf-8-sig").splitlines():
+        linea = linea.strip()
+        if not linea or linea.startswith("#") or "=" not in linea:
+            continue
+        clave, valor = linea.split("=", 1)
+        os.environ.setdefault(clave.strip(), valor.strip().strip("'\""))
 
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
 
-ALLOWED_HOSTS = []
+def _env(clave, defecto=""):
+    return os.environ.get(clave, defecto).strip()
+
+
+def _env_bool(clave, defecto=False):
+    valor = _env(clave).lower()
+    return defecto if not valor else valor in {"1", "true", "yes", "si", "sí", "on"}
+
+
+def _env_lista(clave, defecto=""):
+    return [v.strip() for v in _env(clave, defecto).split(",") if v.strip()]
+
+
+_cargar_env(BASE_DIR.parent / ".env")
+
+EN_PRUEBAS = "test" in sys.argv[1:2]
+
+# Si falta la variable se asume producción: es preferible fallar a exponer datos.
+DEBUG = _env_bool("DEBUG", False)
+
+SECRET_KEY = _env("SECRET_KEY")
+if not SECRET_KEY:
+    raise ImproperlyConfigured("Falta SECRET_KEY en el archivo .env (consulta .env.example).")
+if not DEBUG and SECRET_KEY.startswith("django-insecure-"):
+    raise ImproperlyConfigured("SECRET_KEY es de desarrollo. Genera una nueva para producción.")
+
+ALLOWED_HOSTS = _env_lista("ALLOWED_HOSTS", "localhost,127.0.0.1")
+CSRF_TRUSTED_ORIGINS = _env_lista("CSRF_TRUSTED_ORIGINS")
+
+# URL pública, usada en correos y códigos QR. Ejemplo: https://sigep.midominio.mx
+SITE_URL = _env("SITE_URL")
+
+
+# ==============================
+# HTTPS, COOKIES Y CABECERAS
+# ==============================
+USAR_HTTPS = _env_bool("USAR_HTTPS", not DEBUG)
+DETRAS_DE_PROXY = _env_bool("DETRAS_DE_PROXY", False)
+
+SECURE_SSL_REDIRECT = USAR_HTTPS
+SESSION_COOKIE_SECURE = USAR_HTTPS
+CSRF_COOKIE_SECURE = USAR_HTTPS
+# Empieza en 1 hora; súbelo a 31536000 cuando HTTPS lleve tiempo estable.
+SECURE_HSTS_SECONDS = int(_env("HSTS_SEGUNDOS", "3600")) if USAR_HTTPS else 0
+if DETRAS_DE_PROXY:
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+
+SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_SAMESITE = "Lax"
+SESSION_COOKIE_AGE = 60 * 60 * 8  # 8 horas
+SESSION_SAVE_EVERY_REQUEST = True  # se renueva mientras haya actividad
+X_FRAME_OPTIONS = "DENY"
+
+# 'unsafe-inline' es necesario mientras las plantillas usen <script> y onclick en línea.
+SECURE_CSP = {
+    "default-src": [CSP.SELF],
+    "script-src": [CSP.SELF, CSP.UNSAFE_INLINE, "https://cdn.tailwindcss.com", "https://cdn.jsdelivr.net"],
+    "style-src": [CSP.SELF, CSP.UNSAFE_INLINE, "https://fonts.googleapis.com", "https://cdnjs.cloudflare.com"],
+    "font-src": [CSP.SELF, "https://fonts.gstatic.com", "https://cdnjs.cloudflare.com"],
+    "img-src": [CSP.SELF, "data:", "blob:", "https://lh3.googleusercontent.com"],
+    "connect-src": [CSP.SELF],
+    "object-src": [CSP.NONE],
+    "base-uri": [CSP.SELF],
+    "form-action": [CSP.SELF],
+    "frame-ancestors": [CSP.NONE],
+}
+
+
+# ==============================
+# REGISTRO PÚBLICO
+# ==============================
+# Roles que piden código. Si el código está vacío, ese rol no se ofrece en el registro.
+# ADMIN nunca se registra solo: lo crea otro administrador o "manage.py createsuperuser".
+CODIGOS_REGISTRO = {
+    "COOR": _env("CODIGO_REGISTRO_COORDINADOR"),
+    "EVAL": _env("CODIGO_REGISTRO_EVALUADOR"),
+}
 
 
 # Application definition
@@ -61,6 +149,13 @@ AUTH_USER_MODEL = "principal.Usuario"
 # CONFIGURACIÓN DE AUTENTICACIÓN
 # ==============================
 
+AUTHENTICATION_BACKENDS = ["principal.backends.SigepBackend"]
+PASSWORD_RESET_TIMEOUT = 60 * 60 * 24  # 24 horas
+
+if EN_PRUEBAS:
+    # El hash real es lento a propósito; en pruebas solo consume tiempo.
+    PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
+
 LOGIN_URL = "/login/"
 LOGIN_REDIRECT_URL = "/"
 LOGOUT_REDIRECT_URL = "/login/"
@@ -68,6 +163,7 @@ LOGOUT_REDIRECT_URL = "/login/"
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'django.middleware.csp.ContentSecurityPolicyMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -102,30 +198,31 @@ WSGI_APPLICATION = 'SIGEP.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/6.0/ref/settings/#databases
 
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',  
-        'OPTIONS': {
-            'timeout': 20,
+if _env("DB_ENGINE", "sqlite").lower() == "mysql":
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.mysql',
+            'NAME': _env("DB_NAME", "sigep_db"),
+            'USER': _env("DB_USER"),
+            'PASSWORD': os.environ.get("DB_PASSWORD", ""),
+            'HOST': _env("DB_HOST", "localhost"),
+            'PORT': _env("DB_PORT", "3306"),
+            'OPTIONS': {
+                'charset': 'utf8mb4',
+                'init_command': "SET sql_mode='STRICT_TRANS_TABLES'",
+            },
         }
     }
- }
-
-# DATABASES = {
-#    'default': {
-#        'ENGINE': 'django.db.backends.mysql',
-#        'NAME': 'sigep_db',
-#        'USER': 'root',
-#        'PASSWORD': 'CLAVE_ELIMINADA',
-#        'HOST': 'localhost',
-#        'PORT': '3306',
-#        'OPTIONS': {
-#            'charset': 'utf8mb4',
-#            'init_command': "SET sql_mode='STRICT_TRANS_TABLES'",
-#        },
-#    }
-# }
+else:
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.sqlite3',
+            'NAME': BASE_DIR / 'db.sqlite3',
+            'OPTIONS': {
+                'timeout': 20,
+            }
+        }
+    }
 
 # Password validation
 # https://docs.djangoproject.com/en/6.0/ref/settings/#auth-password-validators
@@ -161,8 +258,26 @@ USE_TZ = True
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/6.0/howto/static-files/
 
-STATIC_URL = 'static/'
-STATICFILES_DIRS = [BASE_DIR / 'static']
-MEDIA_URL = "/media/"
-MEDIA_ROOT = os.path.join(BASE_DIR, "media")
+STATIC_URL = "/static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
+
+# Los archivos subidos NO son públicos: los entrega principal.media.servir_media.
+# No publiques esta carpeta directamente desde nginx/Apache.
+MEDIA_URL = "/media/"
+MEDIA_ROOT = BASE_DIR / "media"
+
+
+# ==============================
+# CORREO
+# ==============================
+EMAIL_HOST = _env("EMAIL_HOST", "localhost")
+EMAIL_PORT = int(_env("EMAIL_PORT", "587"))
+EMAIL_HOST_USER = _env("EMAIL_HOST_USER")
+EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
+EMAIL_USE_TLS = _env_bool("EMAIL_USE_TLS", True)
+EMAIL_TIMEOUT = 10
+DEFAULT_FROM_EMAIL = _env("DEFAULT_FROM_EMAIL") or EMAIL_HOST_USER or "no-reply@localhost"
+
+if DEBUG and not _env("EMAIL_HOST"):
+    # En desarrollo los correos se imprimen en la consola del servidor.
+    EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"

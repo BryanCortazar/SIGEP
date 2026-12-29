@@ -51,10 +51,10 @@
             <p class="text-slate-600 mt-6 text-sm">
                 Tu cuenta no tiene un módulo asignado. Contacta al administrador.
             </p>
-            <a href="{% url 'principal:salir' %}"
+            <form method="post" action="{% url 'principal:logout' %}">{% csrf_token %}<button type="submit" 
                class="mt-4 inline-block bg-primary text-white px-6 py-2.5 rounded-lg font-semibold text-sm hover:bg-blue-700 transition-colors">
                 Cerrar sesión
-            </a>
+            </button></form>
             {% else %}
             <a href="{% url 'principal:login' %}"
                class="mt-6 inline-block bg-primary text-white px-8 py-2.5 rounded-lg font-semibold text-sm hover:bg-blue-700 transition-colors">

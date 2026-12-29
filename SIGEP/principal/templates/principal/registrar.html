@@ -105,14 +105,13 @@
           </select>
         </div>
 
-        <div id="admin-code-wrap" class="{% if form_data.rol == 'ADMIN' or form_data.rol == 'COOR' %}{% else %}hidden{% endif %}">
+        <div id="admin-code-wrap" class="{% if form_data.rol not in roles_con_codigo %}hidden{% endif %}">
           <label class="text-sm font-medium">Código de autorización</label>
           <input type="password" name="admin_code" id="admin_code"
-                 value="{{ form_data.admin_code|default:'' }}"
                  class="w-full h-11 rounded-lg border-slate-300"
                  placeholder="Ingrese el código de autorización">
           <p class="text-xs text-slate-500 mt-1">
-            Obligatorio para roles con privilegios elevados: <span class="font-semibold">Administrador y Coordinador</span>.
+            Solicítalo a la administración. Es obligatorio para <span class="font-semibold">Coordinador y Evaluador</span>.
           </p>
         </div>
 
@@ -139,15 +138,17 @@
 </div>
 
 {% include "principal/components/message_modal.html" %}
+{{ roles_con_codigo|json_script:"roles-con-codigo" }}
 
 <script>
+  const rolesConCodigo = JSON.parse(document.getElementById("roles-con-codigo").textContent);
   const rolSelect = document.getElementById("rol");
   const codeWrap = document.getElementById("admin-code-wrap");
   const codeInput = document.getElementById("admin_code");
 
   function toggleAccessCode() {
     const selected = rolSelect?.value;
-    const needsCode = (selected === "ADMIN" || selected === "COOR");
+    const needsCode = rolesConCodigo.includes(selected);
     codeWrap.classList.toggle("hidden", !needsCode);
     if (needsCode) {
       codeInput.setAttribute("required", "required");

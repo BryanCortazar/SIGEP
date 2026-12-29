@@ -88,10 +88,10 @@
     </nav>
 
     <div class="p-6 border-t border-gray-700/50">
-      <a class="flex items-center text-gray-400 hover:text-white transition-colors gap-3" href="{% url 'principal:logout' %}">
+      <form method="post" action="{% url 'principal:logout' %}">{% csrf_token %}<button type="submit" class="flex items-center text-gray-400 hover:text-white transition-colors gap-3">
         <i class="fa-solid fa-arrow-right-from-bracket text-lg transform rotate-180"></i>
         <span class="text-sm font-medium">Cerrar sesión</span>
-      </a>
+      </button></form>
     </div>
   </aside>
 

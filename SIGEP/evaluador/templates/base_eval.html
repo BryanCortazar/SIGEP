@@ -56,10 +56,10 @@
     </nav>
 
     <div class="p-4 border-t border-slate-800">
-      <a href="{% url 'principal:logout' %}" class="w-full flex items-center gap-3 px-4 py-3 rounded-lg text-slate-300 hover:bg-red-500/10 hover:text-red-300 transition-colors">
+      <form method="post" action="{% url 'principal:logout' %}">{% csrf_token %}<button type="submit" class="w-full flex items-center gap-3 px-4 py-3 rounded-lg text-slate-300 hover:bg-red-500/10 hover:text-red-300 transition-colors">
         <span class="material-symbols-outlined">logout</span>
         <span class="font-medium">Cerrar sesión</span>
-      </a>
+      </button></form>
     </div>
   </aside>
 

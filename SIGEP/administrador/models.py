@@ -5,6 +5,8 @@ from django.contrib.auth.signals import user_logged_in, user_logged_out, user_lo
 from django.db import models
 from django.dispatch import receiver
 
+from principal.red import ip_cliente
+
 
 class Evento(models.Model):
     ESTADOS = (
@@ -108,15 +110,6 @@ class AuditoriaLog(models.Model):
 # =========================
 # Señales globales de autenticación
 # =========================
-def _client_ip_from_request(request) -> str | None:
-    if request is None:
-        return None
-    xff = request.META.get("HTTP_X_FORWARDED_FOR")
-    if xff:
-        return xff.split(",")[0].strip()
-    return request.META.get("REMOTE_ADDR")
-
-
 @receiver(user_logged_in)
 def audit_user_logged_in(sender, request, user, **kwargs):
     try:
@@ -127,7 +120,7 @@ def audit_user_logged_in(sender, request, user, **kwargs):
             accion_tipo="LOGIN",
             entidad="Sesion",
             resultado=AuditoriaLog.Resultado.EXITOSO,
-            ip_origen=_client_ip_from_request(request),
+            ip_origen=ip_cliente(request),
             user_agent=(request.META.get("HTTP_USER_AGENT") or "")[:2000] if request else "",
             detalles={"path": getattr(request, "path", "") if request else ""},
         )
@@ -145,7 +138,7 @@ def audit_user_logged_out(sender, request, user, **kwargs):
             accion_tipo="LOGOUT",
             entidad="Sesion",
             resultado=AuditoriaLog.Resultado.EXITOSO,
-            ip_origen=_client_ip_from_request(request),
+            ip_origen=ip_cliente(request),
             user_agent=(request.META.get("HTTP_USER_AGENT") or "")[:2000] if request else "",
             detalles={"path": getattr(request, "path", "") if request else ""},
         )
@@ -158,15 +151,20 @@ def audit_user_login_failed(sender, credentials, request, **kwargs):
     identidad = ""
     if isinstance(credentials, dict):
         identidad = credentials.get("username") or credentials.get("email") or ""
+    # El backend ya resolvió el correo a su usuario; así ambos cuentan para el mismo bloqueo.
+    identidad = str(getattr(request, "login_identidad", "") or identidad).strip().lower()[:150]
+    # Un intento durante el bloqueo se registra aparte para no prolongarlo.
+    tipo = "LOGIN_BLOQUEADO" if getattr(request, "login_bloqueado", False) else "LOGIN_FALLIDO"
     try:
         AuditoriaLog.objects.create(
             usuario=None,
-            accion=f"AUTENTICACION | LOGIN_FALLIDO | usuario={identidad}",
+            accion=f"AUTENTICACION | {tipo} | usuario={identidad}",
             modulo="AUTENTICACION",
-            accion_tipo="LOGIN_FALLIDO",
+            accion_tipo=tipo,
             entidad="Sesion",
+            objeto_id=identidad[:60],
             resultado=AuditoriaLog.Resultado.FALLIDO,
-            ip_origen=_client_ip_from_request(request),
+            ip_origen=ip_cliente(request),
             user_agent=(request.META.get("HTTP_USER_AGENT") or "")[:2000] if request else "",
             detalles={"identidad": identidad, "path": getattr(request, "path", "") if request else ""},
         )

@@ -157,7 +157,7 @@
         </div>
         <div class="px-6 py-4 bg-slate-50 border-t border-slate-200 flex justify-end gap-3">
           <button type="button" onclick="closeModal('modalLogout')" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-100 text-sm font-medium">Cancelar</button>
-          <a href="{% url 'principal:logout' %}" class="px-4 py-2 rounded-xl bg-red-600 text-white hover:bg-red-700 text-sm font-medium">Sí, cerrar sesión</a>
+          <form method="post" action="{% url 'principal:logout' %}">{% csrf_token %}<button type="submit" class="px-4 py-2 rounded-xl bg-red-600 text-white hover:bg-red-700 text-sm font-medium">Sí, cerrar sesión</button></form>
         </div>
       </div>
     </div>

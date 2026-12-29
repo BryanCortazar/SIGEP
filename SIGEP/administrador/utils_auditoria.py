@@ -5,6 +5,8 @@ from typing import Any
 
 from django.http import HttpRequest
 
+from principal.red import ip_cliente
+
 from .models import AuditoriaLog
 
 
@@ -53,15 +55,6 @@ def infer_audit_result(action_text: str) -> str:
     return AuditoriaLog.Resultado.EXITOSO
 
 
-def client_ip_from_request(request: HttpRequest | None) -> str | None:
-    if request is None:
-        return None
-    xff = request.META.get("HTTP_X_FORWARDED_FOR")
-    if xff:
-        return xff.split(",")[0].strip()
-    return request.META.get("REMOTE_ADDR")
-
-
 def registrar_auditoria(
     *,
     request: HttpRequest | None = None,
@@ -108,7 +101,7 @@ def registrar_auditoria(
             objeto_id=(objeto_id or "")[:60],
             resultado=resultado if resultado in dict(AuditoriaLog.Resultado.choices) else AuditoriaLog.Resultado.EXITOSO,
             detalles=detalles,
-            ip_origen=client_ip_from_request(request),
+            ip_origen=ip_cliente(request),
             user_agent=((request.META.get("HTTP_USER_AGENT") or "")[:2000] if request is not None else ""),
         )
     except Exception:
