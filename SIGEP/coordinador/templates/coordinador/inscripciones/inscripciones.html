@@ -81,10 +81,10 @@
         {% for insc in inscripciones %}
         <tr class="group hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors"
             data-user-id="{{ insc.usuario.id }}"
-            data-nombres="{{ insc.usuario.first_name|default:''|escapejs }}"
-            data-apellidos="{{ insc.usuario.last_name|default:''|escapejs }}"
-            data-correo="{{ insc.usuario.email|default:''|escapejs }}"
-            data-rol="{{ insc.rol|default:''|escapejs }}"
+            data-nombres="{{ insc.usuario.first_name|default:'' }}"
+            data-apellidos="{{ insc.usuario.last_name|default:'' }}"
+            data-correo="{{ insc.usuario.email|default:'' }}"
+            data-rol="{{ insc.rol|default:'' }}"
             data-activo="{{ insc.usuario.is_active|yesno:'1,0' }}"
             data-del-url="{% url 'coordinador:inscripcion_eliminar' insc.usuario.id %}">
           <td class="px-4 py-4">
@@ -154,7 +154,7 @@
         <div class="min-w-0">
           <h3 id="modalTitle" class="text-lg sm:text-xl font-bold text-slate-900 dark:text-white">Nueva inscripción</h3>
           <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Capture o actualice los datos del usuario y su rol dentro del evento.
+            Registra a una persona o cambia su rol dentro del evento.
           </p>
         </div>
         <button type="button"
@@ -200,7 +200,7 @@
               <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Rol en el evento</label>
               {{ form.rol }}
             </div>
-            <div class="rounded-xl border border-slate-200 dark:border-border-dark bg-slate-50 dark:bg-slate-900 px-4 py-4 flex items-center gap-3 md:mt-6">
+            <div data-solo-alta class="rounded-xl border border-slate-200 dark:border-border-dark bg-slate-50 dark:bg-slate-900 px-4 py-4 flex items-center gap-3 md:mt-6">
               {{ form.activo }}
               <div>
                 <p class="text-sm font-semibold text-slate-800 dark:text-slate-100">Cuenta activa</p>
@@ -209,11 +209,11 @@
             </div>
           </div>
 
-          <div>
+          <div data-solo-alta>
             <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Contraseña</label>
             {{ form.password }}
             <p id="helpPassword" class="text-xs text-slate-500 mt-2 leading-relaxed">
-              En edición: deja vacío para conservar la contraseña actual. En alta: si el correo ya existe en el sistema, la contraseña puede dejarse vacía para solo vincular el usuario al evento.
+              Si el correo ya existe en el sistema, la contraseña puede dejarse vacía para solo vincular el usuario al evento.
             </p>
           </div>
         </div>
@@ -341,13 +341,23 @@
     unlockBody();
   }
 
+  // Al editar solo cambia el rol en el evento; la cuenta pertenece a la persona.
+  function modoEdicion(editando){
+    [fNombres, fApellidos, fCorreo].forEach(el => {
+      el.readOnly = editando;
+      el.classList.toggle("opacity-60", editando);
+    });
+    document.querySelectorAll("[data-solo-alta]").forEach(el => el.classList.toggle("hidden", editando));
+  }
+
   function resetForm(){
+    modoEdicion(false);
     modalTitle.textContent = "Nueva inscripción";
     fUserId.value = "";
     fNombres.value = "";
     fApellidos.value = "";
     fCorreo.value = "";
-    fRol.value = "PART";
+    fRol.value = "PARTICIPANTE";
     fActivo.checked = true;
     fPassword.value = "";
   }
@@ -363,11 +373,12 @@
       if (!row) return;
 
       modalTitle.textContent = "Editar inscripción";
+      modoEdicion(true);
       fUserId.value = row.dataset.userId || "";
       fNombres.value = row.dataset.nombres || "";
       fApellidos.value = row.dataset.apellidos || "";
       fCorreo.value = row.dataset.correo || "";
-      fRol.value = row.dataset.rol || "PART";
+      fRol.value = row.dataset.rol || "PARTICIPANTE";
       fActivo.checked = (row.dataset.activo === "1");
       fPassword.value = "";
 

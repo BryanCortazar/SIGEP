@@ -4,7 +4,6 @@ def _time_sort_default():
     return datetime.strptime("08:00", "%H:%M").time()
 
 
-import csv
 import io
 import os
 from datetime import date, datetime, timedelta
@@ -20,7 +19,11 @@ from django.db.models import Count, Q
 from django.http import FileResponse, Http404, HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
+
+from principal.exportacion import EscritorCSV, celda_segura
+from principal.validadores import ValidadorArchivo
 
 from .forms import (
     ActividadCronogramaForm,
@@ -48,6 +51,18 @@ from .models import (
 )
 
 User = get_user_model()
+
+# Dan control sobre el evento: solo los otorga un administrador.
+ROLES_PRIVILEGIADOS_EVENTO = {Inscripcion.ROL_ADMINISTRADOR, Inscripcion.ROL_COORDINADOR}
+ROL_BASE_POR_INSCRIPCION = {
+    Inscripcion.ROL_USUARIO: "PART",
+    Inscripcion.ROL_PARTICIPANTE: "PART",
+    Inscripcion.ROL_PONENTE: "PON",
+    Inscripcion.ROL_EVALUADOR: "EVAL",
+}
+VALIDAR_ADJUNTO_RUBRICA = ValidadorArchivo(
+    ("pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "jpg", "jpeg", "png"), 15
+)
 
 try:
     from administrador.utils_auditoria import registrar_auditoria
@@ -228,7 +243,7 @@ def _xlsx_from_rows(sheet_name: str, headers: list[str], rows: list[list[str]]) 
     ws.title = (sheet_name or "Reporte")[:31]
     ws.append(headers)
     for row in rows:
-        ws.append(row)
+        ws.append([celda_segura(valor) for valor in row])
 
     bio = io.BytesIO()
     wb.save(bio)
@@ -618,7 +633,10 @@ def evento_seleccionar(request: HttpRequest) -> HttpResponse:
     request.session.modified = True
     registrar_auditoria(request=request, accion="COORDINADOR | SELECCIONAR | EVENTO", modulo="COORDINADOR", accion_tipo="SELECCIONAR", entidad="Evento", objeto_id=evento.id, detalles={"titulo": evento.titulo})
     messages.success(request, f"Evento seleccionado: {getattr(evento, 'titulo', 'Evento')}")
-    return redirect(request.POST.get("next") or "coordinador:dashboard")
+    destino = request.POST.get("next") or ""
+    if url_has_allowed_host_and_scheme(destino, allowed_hosts={request.get_host()}, require_https=request.is_secure()):
+        return redirect(destino)
+    return redirect("coordinador:dashboard")
 
 
 @login_required
@@ -787,6 +805,7 @@ def inscripciones(request: HttpRequest) -> HttpResponse:
         "evento": evento,
         "inscripciones": qs.order_by("-id"),
         "form": InscripcionUsuarioForm(),
+        "role_choices": [{"value": v, "label": e} for v, e in Inscripcion.ROLES],
         "q": q,
         "rol": rol,
         "activo": activo,
@@ -797,54 +816,69 @@ def inscripciones(request: HttpRequest) -> HttpResponse:
 @require_POST
 @transaction.atomic
 def inscripcion_guardar(request: HttpRequest) -> HttpResponse:
+    """
+    Alta y edición de inscripciones del evento activo.
+
+    El coordinador administra la inscripción, no la cuenta: nunca cambia nombre,
+    correo, contraseña ni estado de alguien que ya existe. Eso corresponde a la
+    propia persona o a un administrador.
+    """
     evento, redir = _require_evento_or_redirect(request)
     if redir:
         return redir
     form = InscripcionUsuarioForm(request.POST)
     if not form.is_valid():
-        messages.error(request, "Verifica los datos del usuario/inscripción.")
+        messages.error(request, _flatten_form_errors(form) or "Verifica los datos de la inscripción.")
         return redirect("coordinador:inscripciones")
 
-    user_id = form.cleaned_data.get("user_id")
-    nombres = form.cleaned_data["nombres"].strip()
-    apellidos = form.cleaned_data["apellidos"].strip()
-    correo = form.cleaned_data["correo"].strip().lower()
-    rol = form.cleaned_data["rol"]
-    activo = bool(form.cleaned_data.get("activo"))
-    password = (form.cleaned_data.get("password") or "").strip()
+    datos = form.cleaned_data
+    rol = datos["rol"]
+    correo = datos["correo"]
 
-    if user_id:
-        user = get_object_or_404(User, id=user_id)
-        user.first_name = nombres
-        user.last_name = apellidos
-        user.email = correo
-        if hasattr(user, "username"):
-            user.username = correo
-        user.is_active = activo
-        if password:
-            user.set_password(password)
-        user.save()
+    def auditar(accion, usuario):
+        registrar_auditoria(
+            request=request, accion=f"INSCRIPCIONES | {accion}", modulo="INSCRIPCIONES", accion_tipo=accion,
+            entidad="Inscripcion", objeto_id=usuario.pk, detalles={"evento_id": evento.id, "rol": rol},
+        )
 
-        insc = Inscripcion.objects.filter(evento=evento, usuario=user).first()
-        if insc:
-            insc.rol = rol
-            insc.save(update_fields=["rol"])
-        messages.success(request, "Inscripción actualizada correctamente.")
+    if datos.get("user_id"):
+        insc = get_object_or_404(
+            Inscripcion.objects.select_related("usuario"), evento=evento, usuario_id=datos["user_id"]
+        )
+        if insc.rol in ROLES_PRIVILEGIADOS_EVENTO:
+            messages.error(request, "Solo un administrador puede cambiar el rol de un coordinador.")
+            return redirect("coordinador:inscripciones")
+        insc.rol = rol
+        insc.save(update_fields=["rol", "actualizado_en"])
+        auditar("EDITAR", insc.usuario)
+        messages.success(request, "Rol en el evento actualizado correctamente.")
         return redirect("coordinador:inscripciones")
 
-    if User.objects.filter(email__iexact=correo).exists():
-        messages.error(request, "Ya existe un usuario registrado con ese correo.")
-        return redirect("coordinador:inscripciones")
-    if not password:
-        messages.error(request, "La contraseña es obligatoria para crear el usuario.")
+    user = User.objects.filter(email__iexact=correo).first()
+    if user is not None:
+        _, creada = Inscripcion.objects.get_or_create(evento=evento, usuario=user, defaults={"rol": rol})
+        if not creada:
+            messages.info(request, "Esa persona ya está inscrita en este evento.")
+            return redirect("coordinador:inscripciones")
+        auditar("VINCULAR", user)
+        messages.success(request, "La cuenta existente quedó vinculada al evento. Sus datos no se modificaron.")
+        if user.rol != ROL_BASE_POR_INSCRIPCION[rol]:
+            messages.warning(
+                request,
+                f"Su cuenta es de tipo {user.get_rol_display()}. Un administrador debe cambiarlo "
+                "para que pueda entrar al módulo correspondiente.",
+            )
         return redirect("coordinador:inscripciones")
 
-    user = User(first_name=nombres, last_name=apellidos, email=correo, is_active=activo)
-    if hasattr(user, "username"):
-        user.username = correo
-    user.set_password(password)
+    user = User(
+        username=correo, email=correo, is_active=bool(datos.get("activo")),
+        nombres=datos["nombres"].strip(), apellido_paterno=datos["apellidos"].strip(),
+        rol=ROL_BASE_POR_INSCRIPCION[rol],
+    )
+    user.set_password(datos["password"])
     user.save()
     Inscripcion.objects.create(evento=evento, usuario=user, rol=rol)
+    auditar("CREAR", user)
     messages.success(request, "Inscripción creada correctamente.")
     return redirect("coordinador:inscripciones")
 
@@ -856,15 +890,16 @@ def inscripcion_eliminar(request: HttpRequest, user_id: int) -> HttpResponse:
     evento, redir = _require_evento_or_redirect(request)
     if redir:
         return redir
-    user = get_object_or_404(User, id=user_id)
-    insc = Inscripcion.objects.filter(evento=evento, usuario=user).first()
+    insc = Inscripcion.objects.filter(evento=evento, usuario_id=user_id).first()
     if not insc:
         messages.error(request, "No se encontró la inscripción a eliminar.")
         return redirect("coordinador:inscripciones")
+    if insc.rol in ROLES_PRIVILEGIADOS_EVENTO:
+        messages.error(request, "Solo un administrador puede retirar a un coordinador del evento.")
+        return redirect("coordinador:inscripciones")
+    # Se retira del evento; la cuenta de la persona no se toca.
     insc.delete()
-    if not Inscripcion.objects.filter(usuario=user).exists():
-        user.is_active = False
-        user.save(update_fields=["is_active"])
+    registrar_auditoria(request=request, accion="INSCRIPCIONES | ELIMINAR", modulo="INSCRIPCIONES", accion_tipo="ELIMINAR", entidad="Inscripcion", objeto_id=user_id, detalles={"evento_id": evento.id})
     messages.success(request, "Inscripción eliminada correctamente.")
     return redirect("coordinador:inscripciones")
 
@@ -877,7 +912,7 @@ def inscripciones_exportar_csv(request: HttpRequest) -> HttpResponse:
     qs = Inscripcion.objects.select_related("usuario").filter(evento=evento).order_by("-id")
     response = HttpResponse(content_type="text/csv; charset=utf-8")
     response["Content-Disposition"] = f'attachment; filename="inscripciones_evento_{evento.id}.csv"'
-    writer = csv.writer(response)
+    writer = EscritorCSV(response)
     writer.writerow(["ID", "Nombre", "Correo", "Rol", "Activo"])
     for insc in qs:
         user = insc.usuario
@@ -2002,16 +2037,24 @@ def rubrica_guardar(request: HttpRequest) -> HttpResponse:
     if not criterios_limpios:
         form.add_error(None, "Debes agregar al menos un criterio de evaluación.")
 
+    # Los adjuntos se validan antes de guardar para no dejar la rúbrica a medias.
+    archivos = request.FILES.getlist("archivos")
+    for archivo in archivos:
+        try:
+            VALIDAR_ADJUNTO_RUBRICA(archivo)
+        except ValidationError as exc:
+            form.add_error(None, f"{archivo.name}: {' '.join(exc.messages)}")
+
     if not form.is_valid():
         modal_prefill = {
-            "id": int(instance.id) if instance else "",
+            "id": instance.pk or "",
             "titulo": request.POST.get("titulo", ""),
             "estado": request.POST.get("estado", Rubrica.ESTADO_BORRADOR),
             "target_type": request.POST.get("target_type", "PROYECTO"),
             "proyecto_id": request.POST.get("proyecto", ""),
             "ponencia_id": request.POST.get("ponencia", ""),
             "criterios": criterios_limpios,
-            "adjuntos": [_rubrica_adjunto_payload(a) for a in instance.adjuntos.all()] if instance else [],
+            "adjuntos": [_rubrica_adjunto_payload(a) for a in instance.adjuntos.all()] if instance.pk else [],
         }
         context = _build_rubricas_context(evento, request=request, form_rubrica=form, open_modal=True, modal_prefill=modal_prefill)
         return render(request, "coordinador/rubricas/rubricas.html", context, status=400)
@@ -2028,14 +2071,8 @@ def rubrica_guardar(request: HttpRequest) -> HttpResponse:
         nuevos.append(c)
     RubricaCriterio.objects.bulk_create(nuevos)
 
-    max_mb = 15
-    max_bytes = max_mb * 1024 * 1024
-    for f in request.FILES.getlist("archivos"):
-        size = int(getattr(f, "size", 0) or 0)
-        if size > max_bytes:
-            messages.error(request, f"El archivo '{getattr(f, 'name', 'archivo')}' excede {max_mb}MB.")
-            return redirect("coordinador:rubricas")
-        adj = RubricaAdjunto(rubrica=rubrica, archivo=f, nombre_original=getattr(f, "name", "")[:255])
+    for f in archivos:
+        adj = RubricaAdjunto(rubrica=rubrica, archivo=f, nombre_original=f.name[:255])
         adj.full_clean()
         adj.save()
 
@@ -2267,7 +2304,7 @@ def reporte_generar(request: HttpRequest) -> HttpResponse:
     mimetype = "application/octet-stream"
     if formato.upper() == "CSV":
         sio = io.StringIO()
-        writer = csv.writer(sio)
+        writer = EscritorCSV(sio)
         writer.writerow(headers)
         for row in rows:
             writer.writerow(row)

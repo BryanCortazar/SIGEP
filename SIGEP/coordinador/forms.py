@@ -6,6 +6,8 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 
+from principal.validadores import IMAGENES, proteger_archivos
+
 from .models import (
     ActividadCronograma,
     Inscripcion,
@@ -49,10 +51,16 @@ def _get_ponencia_model():
 class InscripcionUsuarioForm(forms.Form):
     user_id = forms.IntegerField(required=False, widget=forms.HiddenInput())
 
-    nombres = forms.CharField(max_length=150, required=True)
-    apellidos = forms.CharField(max_length=150, required=True)
+    nombres = forms.CharField(max_length=120, required=True)
+    apellidos = forms.CharField(max_length=80, required=True)
     correo = forms.EmailField(required=True)
-    rol = forms.ChoiceField(choices=Inscripcion.ROLES, required=True)
+    rol = forms.ChoiceField(
+        choices=[
+            r for r in Inscripcion.ROLES
+            if r[0] not in (Inscripcion.ROL_ADMINISTRADOR, Inscripcion.ROL_COORDINADOR)
+        ],
+        required=True,
+    )
     activo = forms.BooleanField(required=False, initial=True)
     password = forms.CharField(required=False, min_length=8, widget=forms.PasswordInput())
 
@@ -481,3 +489,7 @@ class ConfigPerfilForm(forms.ModelForm):
     class Meta:
         model = PerfilUsuario
         fields = ["puesto", "institucion", "telefono", "bio", "avatar", "cv"]
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        proteger_archivos(self, avatar=(IMAGENES, 5), cv=(("pdf",), 15))
