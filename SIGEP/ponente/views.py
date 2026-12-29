@@ -29,6 +29,10 @@ from .forms import (
 from .models import Ponencia, PerfilPonente
 
 
+def _errores_texto(form) -> str:
+    return " ".join(str(error) for errores in form.errors.values() for error in errores)
+
+
 def _generar_folio_constancia(ponencia: Ponencia) -> str:
     fecha = timezone.localdate().strftime("%Y%m%d")
     return f"CONST-PON-{fecha}-{ponencia.id:06d}"
@@ -456,7 +460,7 @@ def inscripcion(request):
                 return redirect(f"{request.path}?evento={evento_sel.id}")
 
             errores_basicos = _validar_datos_basicos_ponencia(request.POST)
-            form = PonenciaForm(request.POST)
+            form = PonenciaForm(request.POST, evento=evento_sel, usuario=request.user)
 
             if errores_basicos:
                 for error in errores_basicos:
@@ -512,7 +516,7 @@ def inscripcion(request):
 
                 return redirect(f"{request.path}?evento={evento_sel.id}")
 
-            messages.error(request, "No fue posible registrar la ponencia. Verifica los datos obligatorios.")
+            messages.error(request, "No fue posible registrar la ponencia. " + _errores_texto(form))
 
             ponencias = Ponencia.objects.filter(
                 evento=evento_sel,
@@ -547,7 +551,7 @@ def inscripcion(request):
                 messages.error(request, "Esta ponencia ya no permite edición.")
                 return redirect(f"{request.path}?evento={evento_sel.id}")
 
-            form = PonenciaForm(request.POST, instance=ponencia)
+            form = PonenciaForm(request.POST, instance=ponencia, evento=evento_sel, usuario=request.user)
             if form.is_valid():
                 try:
                     with transaction.atomic():
@@ -568,7 +572,7 @@ def inscripcion(request):
                 except IntegrityError:
                     messages.error(request, "Ya tienes una ponencia registrada en este evento.")
             else:
-                messages.error(request, "No fue posible actualizar la ponencia.")
+                messages.error(request, "No fue posible actualizar la ponencia. " + _errores_texto(form))
 
             return redirect(f"{request.path}?evento={evento_sel.id}")
 
@@ -686,7 +690,7 @@ def gestionar_participacion(request):
             messages.success(request, "La documentación de participación fue actualizada correctamente.")
             return redirect(f"{request.path}?ponencia={registro.id}")
 
-        messages.error(request, "No fue posible guardar la documentación. Verifica la información.")
+        messages.error(request, "No fue posible guardar la documentación. " + _errores_texto(form))
 
     form = GestionParticipacionForm(instance=ponencia_sel) if ponencia_sel else GestionParticipacionForm()
 

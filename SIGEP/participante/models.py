@@ -239,9 +239,11 @@ class PaseAccesoParticipante(TimeStampedModel):
         return reverse("participante:validar_pase_qr", kwargs={"token": str(self.token)})
 
     def registrar_escaneo(self) -> None:
-        self.total_escaneos += 1
-        self.ultimo_escaneo = timezone.now()
-        self.save(update_fields=["total_escaneos", "ultimo_escaneo", "actualizado_en"])
+        # F() evita perder escaneos simultáneos.
+        ahora = timezone.now()
+        type(self).objects.filter(pk=self.pk).update(
+            total_escaneos=models.F("total_escaneos") + 1, ultimo_escaneo=ahora, actualizado_en=ahora
+        )
 
     def regenerar_token(self) -> None:
         self.token = uuid.uuid4()

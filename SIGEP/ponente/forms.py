@@ -4,7 +4,11 @@ import os
 
 from django import forms
 from django.contrib.auth import get_user_model
+from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
+
+from principal.registros import titulo_en_uso
+from principal.validadores import IMAGENES, proteger_archivos
 
 from .models import Ponencia, PerfilPonente
 
@@ -82,10 +86,18 @@ class PonenciaForm(forms.ModelForm):
             }),
         }
 
+    def __init__(self, *args, evento=None, usuario=None, **kwargs):
+        self.evento = evento
+        self.usuario = usuario
+        super().__init__(*args, **kwargs)
+        proteger_archivos(self, archivo_resumen=(("pdf",), 10), presentacion=(("pdf", "ppt", "pptx"), 25))
+
     def clean_titulo(self):
-        titulo = (self.cleaned_data.get("titulo") or "").strip()
+        titulo = " ".join((self.cleaned_data.get("titulo") or "").split())
         if len(titulo) < 5:
             raise ValidationError("El título es demasiado corto.")
+        if titulo_en_uso(self.evento, titulo, self.usuario):
+            raise ValidationError("Ya existe un trabajo con ese título en este evento. Usa uno distinto.")
         return titulo
 
     def clean_tipo(self):
@@ -132,6 +144,15 @@ class GestionParticipacionForm(forms.ModelForm):
                 "placeholder": "Ejemplo: micrófono inalámbrico, proyector HDMI, audio, internet, etc."
             }),
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        proteger_archivos(
+            self,
+            cv_documento=(("pdf",), 10),
+            resena_biografica=(("pdf",), 10),
+            diapositivas_presentacion=(("pdf", "ppt", "pptx"), 25),
+        )
 
     def clean_requerimientos_tecnicos(self):
         texto = (self.cleaned_data.get("requerimientos_tecnicos") or "").strip()
@@ -189,8 +210,11 @@ class PonenteCuentaForm(forms.Form):
             if password_nueva1 and password_nueva2 and password_nueva1 != password_nueva2:
                 self.add_error("password_nueva2", "La confirmación de contraseña no coincide.")
 
-            if password_nueva1 and len(password_nueva1) < 8:
-                self.add_error("password_nueva1", "La nueva contraseña debe tener al menos 8 caracteres.")
+            if password_nueva1:
+                try:
+                    validate_password(password_nueva1, self.user)
+                except ValidationError as exc:
+                    self.add_error("password_nueva1", exc.messages)
 
         return cleaned_data
 
@@ -221,6 +245,7 @@ class PonentePerfilForm(forms.Form):
         self.user = user
         self.profile = profile
         super().__init__(*args, **kwargs)
+        proteger_archivos(self, avatar=(IMAGENES, 5), cv=(("pdf",), 10))
 
         if profile and not self.is_bound:
             self.fields["institucion"].initial = getattr(profile, "institucion", "")

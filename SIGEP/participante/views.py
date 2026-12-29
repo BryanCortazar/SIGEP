@@ -17,6 +17,7 @@ from django.utils import timezone
 
 from administrador.models import Evento
 from coordinador.models import Inscripcion, EvaluacionProyecto as CoordEvaluacionProyecto
+from coordinador.views import _user_can_manage_evento
 from evaluador.models import EvaluacionAsignacion, EvaluacionEntrega
 
 from .forms import (
@@ -636,6 +637,14 @@ def mi_pase(request):
     return render(request, "participante/pase/pase.html", contexto)
 
 
+def _es_organizador(usuario, evento) -> bool:
+    if not usuario.is_authenticated:
+        return False
+    if usuario.is_superuser or usuario.rol == "ADMIN":
+        return True
+    return usuario.rol == "COOR" and _user_can_manage_evento(usuario, evento)
+
+
 def validar_pase_qr(request, token):
     pase = (
         PaseAccesoParticipante.objects
@@ -666,12 +675,10 @@ def validar_pase_qr(request, token):
         # Recargar datos para mostrar total_escaneos y ultimo_escaneo actualizados.
         pase.refresh_from_db()
 
-    return render(request, "participante/pase/validacion_qr.html", _build_pase_context(
-        pase,
-        proyecto,
-        es_valido=es_valido,
-        motivo=motivo,
-    ))
+    contexto = _build_pase_context(pase, proyecto, es_valido=es_valido, motivo=motivo)
+    # La página es pública: los datos de contacto solo los ve quien organiza el evento.
+    contexto["mostrar_contacto"] = _es_organizador(request.user, proyecto.evento)
+    return render(request, "participante/pase/validacion_qr.html", contexto)
 
 
 @login_required

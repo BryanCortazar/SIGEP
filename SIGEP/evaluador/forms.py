@@ -3,6 +3,10 @@ from __future__ import annotations
 from django import forms
 from django.contrib.auth import get_user_model
 
+from django.contrib.auth.password_validation import validate_password
+
+from principal.validadores import IMAGENES, proteger_archivos
+
 from .models import PerfilUsuario
 
 
@@ -57,10 +61,13 @@ class EvaluadorCuentaForm(forms.Form):
 
             if not nueva:
                 self.add_error("password_nueva", "Debes escribir una nueva contraseña.")
-            elif len(nueva) < 8:
-                self.add_error("password_nueva", "La nueva contraseña debe tener al menos 8 caracteres.")
+            else:
+                try:
+                    validate_password(nueva, self.user)
+                except forms.ValidationError as exc:
+                    self.add_error("password_nueva", exc.messages)
 
-            if nueva and confirm and nueva != confirm:
+            if nueva != confirm:
                 self.add_error("password_confirmacion", "La confirmación no coincide con la nueva contraseña.")
 
         return data
@@ -78,6 +85,10 @@ class EvaluadorPerfilForm(forms.ModelForm):
             "avatar": forms.ClearableFileInput(attrs={"class": FILE_CSS, "accept": ".jpg,.jpeg,.png,.webp"}),
             "cv": forms.ClearableFileInput(attrs={"class": FILE_CSS, "accept": ".pdf"}),
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        proteger_archivos(self, avatar=(IMAGENES, 5), cv=(("pdf",), 15))
 
     def clean_telefono(self):
         telefono = "".join(ch for ch in (self.cleaned_data.get("telefono") or "") if ch.isdigit())

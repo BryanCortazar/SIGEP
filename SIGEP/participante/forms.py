@@ -6,9 +6,15 @@ from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 
 from administrador.models import Evento
+from principal.registros import titulo_en_uso
+from principal.validadores import IMAGENES, proteger_archivos
+
 from .models import PerfilParticipante, ProyectoParticipante
 
 User = get_user_model()
+
+PRESENTACION = (("pdf", "ppt", "pptx"), 25)
+INFORME = (("pdf", "doc", "docx"), 15)
 
 
 class SeleccionEventoForm(forms.Form):
@@ -42,11 +48,18 @@ class ProyectoParticipanteForm(forms.ModelForm):
         self.evento = kwargs.pop("evento", None)
         self.usuario = kwargs.pop("usuario", None)
         super().__init__(*args, **kwargs)
+        proteger_archivos(self, presentacion=PRESENTACION, informe=INFORME)
 
         for field in self.fields.values():
             css = getattr(field.widget, "attrs", {})
             css.setdefault("class", "w-full rounded-xl border-slate-300 focus:border-primary focus:ring-primary")
             field.widget.attrs = css
+
+    def clean_nombre_proyecto(self):
+        nombre = " ".join((self.cleaned_data.get("nombre_proyecto") or "").split())
+        if titulo_en_uso(self.evento, nombre, self.usuario):
+            raise forms.ValidationError("Ya existe un trabajo con ese título en este evento. Usa uno distinto.")
+        return nombre
 
     def clean_correo(self):
         return (self.cleaned_data.get("correo") or "").strip().lower()
@@ -104,6 +117,7 @@ class GestionParticipacionForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        proteger_archivos(self, presentacion=PRESENTACION, informe=INFORME)
         for field_name, field in self.fields.items():
             css = getattr(field.widget, "attrs", {})
             if field_name in {"presentacion", "informe"}:
@@ -194,6 +208,7 @@ class ParticipantePerfilForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        proteger_archivos(self, avatar=(IMAGENES, 5), cv=(("pdf", "doc", "docx"), 10))
         for field in self.fields.values():
             css = getattr(field.widget, "attrs", {})
             css.setdefault("class", "w-full rounded-xl border-slate-300 focus:border-primary focus:ring-primary")
