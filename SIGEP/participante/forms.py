@@ -189,8 +189,7 @@ class ParticipanteCuentaForm(forms.Form):
         if self.user is None:
             raise ValueError("ParticipanteCuentaForm requiere un usuario asociado para guardar.")
 
-        self.user.first_name = self.cleaned_data["nombres"]
-        self.user.last_name = self.cleaned_data["apellidos"]
+        self.user.asignar_nombre(self.cleaned_data["nombres"], self.cleaned_data["apellidos"])
         self.user.email = self.cleaned_data["correo"]
 
         if commit:

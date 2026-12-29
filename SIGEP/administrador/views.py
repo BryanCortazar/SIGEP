@@ -274,9 +274,9 @@ def _is_admin_user(u: User) -> bool:
 
 
 def _set_full_name(u: User, full_name: str) -> None:
-    # Compatible: usamos first_name como "nombre completo"
-    if hasattr(u, "first_name"):
-        u.first_name = full_name
+    # El panel captura el nombre en un solo campo; si no cambió, se conservan los apellidos separados.
+    if full_name != u.get_full_name():
+        u.asignar_nombre(full_name, "")
 
 
 def _audit(request: HttpRequest, accion: str, **kwargs) -> None:
@@ -911,7 +911,8 @@ def usuarios(request: HttpRequest):
         usuarios_qs = usuarios_qs.filter(
             Q(username__icontains=q) |
             Q(email__icontains=q) |
-            Q(first_name__icontains=q)
+            Q(first_name__icontains=q) |
+            Q(last_name__icontains=q)
         )
 
     if rol_filter in roles:
@@ -1406,13 +1407,9 @@ def perfil_actualizar(request: HttpRequest):
         request.user.email = email
         update_fields.append("email")
 
-    if getattr(request.user, "first_name", "") != first_name:
-        request.user.first_name = first_name
+    if (request.user.first_name, request.user.last_name) != (first_name, last_name):
+        request.user.asignar_nombre(first_name, last_name)
         update_fields.append("first_name")
-
-    if getattr(request.user, "last_name", "") != last_name:
-        request.user.last_name = last_name
-        update_fields.append("last_name")
 
     if hasattr(request.user, "telefono") and getattr(request.user, "telefono", "") != telefono:
         request.user.telefono = telefono

@@ -505,7 +505,8 @@ def _eventos_base_context(request: HttpRequest, *, selected_evento=None, form: E
                 "evento_id": selected_evento.id,
                 "titulo": getattr(selected_evento, "titulo", ""),
                 "descripcion": getattr(selected_evento, "descripcion", ""),
-                "fecha": getattr(selected_evento, "fecha", None),
+                # ISO: es el único formato que acepta <input type="date">.
+                "fecha": selected_evento.fecha.isoformat() if selected_evento.fecha else "",
                 "lugar": getattr(selected_evento, "lugar", ""),
                 "cupo": getattr(selected_evento, "cupo", 0),
                 "estado": getattr(selected_evento, "estado", "BORRADOR"),
@@ -2390,8 +2391,7 @@ def configuracion(request: HttpRequest) -> HttpResponse:
         cuenta_form = ConfigCuentaForm(request.POST, user=user)
         perfil_form = ConfigPerfilForm(request.POST, request.FILES, instance=perfil)
         if cuenta_form.is_valid() and perfil_form.is_valid():
-            user.first_name = cuenta_form.cleaned_data["nombres"].strip()
-            user.last_name = cuenta_form.cleaned_data["apellidos"].strip()
+            user.asignar_nombre(cuenta_form.cleaned_data["nombres"], cuenta_form.cleaned_data["apellidos"])
             user.email = cuenta_form.cleaned_data["correo"].strip().lower()
             if hasattr(user, "username"):
                 user.username = user.email

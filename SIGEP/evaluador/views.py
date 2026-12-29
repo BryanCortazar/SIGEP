@@ -255,13 +255,13 @@ def _rubrica_para_proyecto(proyecto):
     ponencia = _ponencia_para_proyecto(proyecto)
 
     # 1) Primero intentamos la rúbrica local compatible con el módulo evaluador.
-    try:
-        qs_local = RubricaLocal.objects.filter(proyecto=proyecto).order_by("-actualizado_en", "-id")
-        rubrica_local = qs_local.filter(estado=RubricaLocal.ESTADO_ACTIVA).first() or qs_local.first()
-        if rubrica_local is not None:
-            return rubrica_local, ponencia
-    except Exception:
-        pass
+    # Si ya hay respuestas se respeta tal cual; si no, se actualiza con los cambios del coordinador.
+    qs_local = RubricaLocal.objects.filter(proyecto=proyecto).order_by("-actualizado_en", "-id")
+    rubrica_local = qs_local.filter(estado=RubricaLocal.ESTADO_ACTIVA).first() or qs_local.first()
+    if rubrica_local is not None and EvaluacionRespuestaCriterio.objects.filter(
+        criterio__rubrica__proyecto=proyecto
+    ).exists():
+        return rubrica_local, ponencia
 
     # 2) Después intentamos resolver la rúbrica canónica del coordinador.
     RubricaCoord = _get_model("coordinador", "Rubrica")
@@ -291,11 +291,11 @@ def _rubrica_para_proyecto(proyecto):
 
     # 3) Si existe una rúbrica canónica, generamos/sincronizamos una copia local.
     if coord_rubrica is not None:
-        rubrica_local = _sync_local_rubrica_from_coord(coord_rubrica, proyecto)
-        if rubrica_local is not None:
-            return rubrica_local, ponencia
+        sincronizada = _sync_local_rubrica_from_coord(coord_rubrica, proyecto)
+        if sincronizada is not None:
+            return sincronizada, ponencia
 
-    return None, ponencia
+    return rubrica_local, ponencia
 
 
 def _criterios_para_rubrica(rubrica):
@@ -797,8 +797,7 @@ def configuracion(request):
         cuenta_form = EvaluadorCuentaForm(request.user, request.POST)
         perfil_form = EvaluadorPerfilForm(request.POST, request.FILES, instance=perfil)
         if cuenta_form.is_valid() and perfil_form.is_valid():
-            request.user.first_name = cuenta_form.cleaned_data["nombres"]
-            request.user.last_name = cuenta_form.cleaned_data["apellidos"]
+            request.user.asignar_nombre(cuenta_form.cleaned_data["nombres"], cuenta_form.cleaned_data["apellidos"])
             request.user.email = cuenta_form.cleaned_data["correo"]
             request.user.save(update_fields=["first_name", "last_name", "email"])
 

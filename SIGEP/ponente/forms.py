@@ -220,8 +220,7 @@ class PonenteCuentaForm(forms.Form):
 
     def save(self):
         user = self.user
-        user.first_name = (self.cleaned_data.get("nombres") or "").strip()
-        user.last_name = (self.cleaned_data.get("apellidos") or "").strip()
+        user.asignar_nombre(self.cleaned_data.get("nombres"), self.cleaned_data.get("apellidos"))
         user.email = (self.cleaned_data.get("correo") or "").strip().lower()
 
         password_nueva1 = (self.cleaned_data.get("password_nueva1") or "").strip()

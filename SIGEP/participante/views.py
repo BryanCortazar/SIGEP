@@ -480,13 +480,14 @@ def elegir_evento(request):
             proyecto = get_object_or_404(ProyectoParticipante, pk=request.POST.get("proyecto_id"), participante=request.user)
             evento_sel = proyecto.evento
             evento_modal = evento_sel
+            # Se guarda antes de validar: is_valid() ya escribe el título nuevo en el proyecto.
+            titulo_anterior = proyecto.nombre_proyecto
             form = ProyectoParticipanteForm(request.POST, request.FILES, instance=proyecto, evento=evento_sel, usuario=request.user)
             abrir_modal = True
             if not proyecto.puede_editar():
                 messages.error(request, "Este proyecto ya no permite edición.")
                 return redirect(f"{request.path}?evento={evento_sel.id}")
             if form.is_valid():
-                titulo_anterior = proyecto.nombre_proyecto
                 with transaction.atomic():
                     proyecto = form.save()
                     _asegurar_inscripcion_participante(evento_sel, request.user)

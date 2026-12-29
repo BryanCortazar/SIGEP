@@ -34,76 +34,39 @@ def _resolve_evento(request: HttpRequest) -> Evento | None:
     return eventos.first()
 
 
-def _resolve_related_source(ev_proyecto: EvaluacionProyecto) -> dict[str, Any]:
-    payload = {
-        "tipo": "Proyecto",
-        "responsable": ev_proyecto.ponente or "Sin responsable",
-        "codigo": f"EV-{ev_proyecto.pk}",
-        "categoria": "General",
-    }
+def _nombre_usuario(usuario) -> str:
+    # Página pública: nunca se usa el correo como nombre alterno.
+    return usuario.get_full_name().strip() if usuario else ""
 
-    try:
-        Ponencia = apps.get_model("ponente", "Ponencia")
-    except Exception:
-        Ponencia = None
 
-    if Ponencia is not None:
-        pon = (
-            Ponencia.objects.filter(evaluacion_proyecto_id=ev_proyecto.pk)
-            .select_related("evento", "ponente")
-            .first()
-        )
-        if pon is not None:
-            responsable = ""
-            ponente_user = getattr(pon, "ponente", None)
-            if ponente_user is not None:
-                try:
-                    responsable = ponente_user.get_full_name().strip()
-                except Exception:
-                    responsable = ""
-                responsable = responsable or getattr(ponente_user, "username", "") or getattr(ponente_user, "email", "")
-            payload.update({
-                "tipo": "Ponencia",
-                "responsable": responsable or ev_proyecto.ponente or "Ponente",
-                "codigo": f"PON-{pon.pk}",
-                "categoria": getattr(pon, "area_tematica", "") or "Ponencia",
-            })
-            return payload
+def _fuentes_por_proyecto(evento: Evento) -> dict[int, dict[str, Any]]:
+    """
+    Datos de la ponencia o proyecto de origen, por id de EvaluacionProyecto.
+    Dos consultas para todo el evento, en lugar de dos por cada trabajo.
+    """
+    Ponencia = apps.get_model("ponente", "Ponencia")
+    ProyectoParticipante = apps.get_model("participante", "ProyectoParticipante")
+    fuentes: dict[int, dict[str, Any]] = {}
 
-    try:
-        ProyectoParticipante = apps.get_model("participante", "ProyectoParticipante")
-    except Exception:
-        ProyectoParticipante = None
+    for proy in ProyectoParticipante.objects.filter(
+        evaluacion_proyecto__evento=evento
+    ).select_related("participante"):
+        fuentes[proy.evaluacion_proyecto_id] = {
+            "tipo": "Proyecto",
+            "responsable": proy.nombre_participante or _nombre_usuario(proy.participante) or "Participante",
+            "codigo": f"PRO-{proy.pk}",
+            "categoria": proy.get_categoria_display() or "Proyecto",
+        }
 
-    if ProyectoParticipante is not None:
-        proy = (
-            ProyectoParticipante.objects.filter(evaluacion_proyecto_id=ev_proyecto.pk)
-            .select_related("evento", "participante")
-            .first()
-        )
-        if proy is not None:
-            responsable = getattr(proy, "nombre_participante", "") or ""
-            participante_user = getattr(proy, "participante", None)
-            if not responsable and participante_user is not None:
-                try:
-                    responsable = participante_user.get_full_name().strip()
-                except Exception:
-                    responsable = ""
-                responsable = responsable or getattr(participante_user, "username", "") or getattr(participante_user, "email", "")
-            categoria = ""
-            try:
-                categoria = proy.get_categoria_display()
-            except Exception:
-                categoria = getattr(proy, "categoria", "") or ""
-            payload.update({
-                "tipo": "Proyecto",
-                "responsable": responsable or ev_proyecto.ponente or "Participante",
-                "codigo": f"PRO-{proy.pk}",
-                "categoria": categoria or "Proyecto",
-            })
-            return payload
-
-    return payload
+    # Si un registro tuviera ambos orígenes, prevalece la ponencia.
+    for pon in Ponencia.objects.filter(evaluacion_proyecto__evento=evento).select_related("ponente"):
+        fuentes[pon.evaluacion_proyecto_id] = {
+            "tipo": "Ponencia",
+            "responsable": _nombre_usuario(pon.ponente) or "Ponente",
+            "codigo": f"PON-{pon.pk}",
+            "categoria": pon.area_tematica or "Ponencia",
+        }
+    return fuentes
 
 
 def _build_ranking_payload(evento: Evento | None) -> dict[str, Any]:
@@ -131,12 +94,18 @@ def _build_ranking_payload(evento: Evento | None) -> dict[str, Any]:
         .order_by("inicio", "fin", "id")
     )
 
+    fuentes = _fuentes_por_proyecto(evento)
     ranking = []
     total_esperadas = 0
     total_recibidas = 0
 
     for ev in proyectos_qs:
-        source = _resolve_related_source(ev)
+        source = fuentes.get(ev.pk) or {
+            "tipo": "Proyecto",
+            "responsable": ev.ponente or "Sin responsable",
+            "codigo": f"EV-{ev.pk}",
+            "categoria": "General",
+        }
         asignaciones = list(ev.asignaciones.all())
         esperadas = len(asignaciones)
         entregas = []

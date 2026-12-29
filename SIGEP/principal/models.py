@@ -42,15 +42,38 @@ class Usuario(AbstractUser):
     telefono = models.CharField("teléfono", max_length=20, blank=True, null=True)
     actualizado_en = models.DateTimeField(auto_now=True)
 
+    CAMPOS_NOMBRE = {"nombres", "apellido_paterno", "apellido_materno", "first_name", "last_name"}
+
+    def _apellidos(self) -> str:
+        partes = ((self.apellido_paterno or "").strip(), (self.apellido_materno or "").strip())
+        return " ".join(p for p in partes if p)
+
+    def asignar_nombre(self, nombres: str, apellidos: str) -> None:
+        """Única forma correcta de cambiar el nombre: first_name/last_name se derivan de aquí."""
+        self.nombres = (nombres or "").strip()[:120]
+        apellidos = (apellidos or "").strip()
+        if apellidos != self._apellidos():
+            self.apellido_paterno, self.apellido_materno = apellidos[:80], apellidos[80:160]
+
     def save(self, *args, **kwargs):
         """
         Mantiene sincronizados first_name/last_name para no romper compatibilidad
         con código existente que use get_full_name(), admin o librerías.
         """
+        # Cuentas antiguas: solo tienen first_name/last_name. Se rescatan en vez de borrarlos.
+        if not (self.nombres or "").strip() and (self.first_name or "").strip():
+            self.asignar_nombre(self.first_name, self._apellidos() or self.last_name)
+
+        # createsuperuser no pregunta el rol; sin esto quedaría como participante.
+        if self._state.adding and self.is_superuser:
+            self.rol = self.Rol.ADMINISTRADOR
+
         self.first_name = (self.nombres or "").strip()
-        self.last_name = " ".join(
-            part for part in [(self.apellido_paterno or "").strip(), (self.apellido_materno or "").strip()] if part
-        ).strip()
+        self.last_name = self._apellidos()
+
+        campos = kwargs.get("update_fields")
+        if campos is not None and self.CAMPOS_NOMBRE & set(campos):
+            kwargs["update_fields"] = set(campos) | self.CAMPOS_NOMBRE
         super().save(*args, **kwargs)
 
     def get_full_name(self) -> str:
