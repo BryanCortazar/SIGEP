@@ -1,4 +1,19 @@
+# Python
 __pycache__/
-*.pvc
+*.py[cod]
+venv/
+.venv/
+
+# Secretos
 .env
-bd.sqlite3
+.env.*
+!.env.example
+
+# Datos: contienen información personal y contraseñas cifradas
+*.sqlite3
+*.sqlite3-*
+SIGEP/media/
+SIGEP/respaldos_mysql/
+SIGEP/staticfiles/
+
+*.pvc
