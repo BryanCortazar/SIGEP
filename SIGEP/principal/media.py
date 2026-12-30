@@ -13,6 +13,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.files.storage import default_storage
 from django.http import FileResponse, Http404
 
+from .documentos import DOCUMENTOS_EVALUABLES
 from .permisos import permisos_de
 
 # (app, modelo, campos de archivo, atributo del dueño, ruta al evento, ruta al registro evaluable)
@@ -46,7 +47,9 @@ def _registros_del_archivo(ruta: str):
     for app, modelo, campos, dueno, evento, evaluable in _ARCHIVOS:
         for campo in campos:
             for registro in apps.get_model(app, modelo).objects.filter(**{campo: ruta}):
-                yield registro, dueno, evento, evaluable
+                # El evaluador solo ve los campos que forman parte de lo que evalúa.
+                visibles = {c for c, _ in DOCUMENTOS_EVALUABLES.get((app, modelo), ())}
+                yield registro, dueno, evento, evaluable if campo in visibles else None
 
 
 def _puede_ver(usuario, registro, dueno, evento, evaluable) -> bool:
@@ -66,7 +69,7 @@ def _puede_ver(usuario, registro, dueno, evento, evaluable) -> bool:
         if _user_can_manage_evento(usuario, _atributo(registro, evento)):
             return True
 
-    if evaluable and usuario.rol == "EVAL":
+    if evaluable and usuario.rol == "EVAL" and "eval_projects_view" in permisos_de(usuario):
         proyecto = getattr(registro, evaluable)
         return proyecto is not None and proyecto.asignaciones.filter(evaluador=usuario).exists()
 

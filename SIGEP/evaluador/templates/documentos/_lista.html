@@ -1,0 +1,16 @@
+{% if documentos %}
+<ul class="divide-y divide-slate-100">
+  {% for d in documentos %}
+  <li class="flex items-center justify-between gap-3 py-3">
+    <div class="flex items-center gap-3 min-w-0">
+      <span class="material-symbols-outlined text-primary">{% if d.se_ve_en_navegador %}picture_as_pdf{% else %}draft{% endif %}</span>
+      <p class="text-sm font-semibold text-slate-900">{{ d.etiqueta }} <span class="font-normal text-slate-500">{{ d.tipo }}</span></p>
+    </div>
+    <a href="{{ d.url }}" target="_blank" rel="noopener" aria-label="{% if d.se_ve_en_navegador %}Ver{% else %}Descargar{% endif %} {{ d.etiqueta }}"
+       class="shrink-0 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:border-primary hover:text-primary">{% if d.se_ve_en_navegador %}Ver{% else %}Descargar{% endif %}</a>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p class="py-3 text-sm text-slate-500">El responsable aún no ha cargado documentos.</p>
+{% endif %}

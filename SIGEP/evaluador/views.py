@@ -14,6 +14,8 @@ from django.db.models import Avg, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
+from principal.documentos import documentos_por_proyecto
+
 from .forms import EvaluadorCuentaForm, EvaluadorPerfilForm
 from .models import (
     EvaluacionAsignacion,
@@ -529,6 +531,26 @@ def proyectos_asignados(request):
     )
 
 
+@login_required
+def documentos(request):
+    """Presentaciones y documentos de los trabajos asignados al evaluador."""
+    asignaciones = list(
+        EvaluacionAsignacion.objects.select_related("proyecto", "proyecto__evento", "entrega")
+        .filter(evaluador=request.user)
+        .order_by("proyecto__inicio", "proyecto__fin", "-creado_en")
+    )
+    archivos = documentos_por_proyecto([a.proyecto_id for a in asignaciones])
+    proyectos = []
+    for asignacion in asignaciones:
+        proyecto = asignacion.proyecto
+        _decorar_proyecto_para_vista(
+            proyecto, entrega=getattr(asignacion, "entrega", None), ponencia=_ponencia_para_proyecto(proyecto)
+        )
+        proyecto.documentos = archivos.get(proyecto.pk, [])
+        proyectos.append(proyecto)
+    return render(request, "documentos/documentos.html", {"active": "documentos", "proyectos": proyectos})
+
+
 def _criterio_label(criterio) -> str:
     return (
         getattr(criterio, "nombre", None)
@@ -547,6 +569,7 @@ def _formulario_context(asignacion, proyecto, entrega, rubrica, ponencia, criter
         "rubrica": rubrica,
         "criterios": criterios,
         "entrega": entrega,
+        "documentos": documentos_por_proyecto([proyecto.pk]).get(proyecto.pk, []),
         "responsable": _responsable_display(proyecto, ponencia),
         "evento_nombre": _evento_display(proyecto, ponencia),
         "titulo_registro": _titulo_display(proyecto, ponencia),

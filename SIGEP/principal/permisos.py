@@ -38,7 +38,7 @@ CATALOGO = {
         ("coord_reports_manage", "Generar reportes", "Generar, editar y eliminar reportes."),
     ]),
     "EVAL": ("Evaluador", [
-        ("eval_projects_view", "Ver proyectos asignados", "Consultar sus trabajos asignados, la rúbrica y el horario."),
+        ("eval_projects_view", "Ver proyectos asignados", "Consultar sus trabajos asignados, sus documentos, la rúbrica y el horario."),
         ("eval_projects_score", "Evaluar proyectos", "Calificar y enviar evaluaciones."),
         ("eval_reports_view", "Ver historial", "Consultar las evaluaciones que ya realizó."),
     ]),
@@ -113,7 +113,7 @@ _POR_PERMISO = {
     "coord_reports_manage": (
         "coordinador:reporte_generar", "coordinador:reporte_editar", "coordinador:reporte_eliminar",
     ),
-    "eval_projects_view": ("evaluador:proyectos", "evaluador:horario"),
+    "eval_projects_view": ("evaluador:proyectos", "evaluador:documentos", "evaluador:horario"),
     "eval_reports_view": ("evaluador:historial",),
     "pon_materials_upload": ("ponente:participacion",),
     "pon_constancias_view": ("ponente:constancia", "ponente:descargar_constancia_pdf"),
