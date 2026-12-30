@@ -22,6 +22,7 @@ from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
+from principal.cupo import CupoLleno, error_de_cupo, reservar_lugar
 from principal.exportacion import EscritorCSV, celda_segura
 from principal.validadores import ValidadorArchivo
 
@@ -573,6 +574,11 @@ def evento_guardar(request: HttpRequest) -> HttpResponse:
         messages.error(request, "Ya existe un evento con el mismo título y fecha.")
         return render(request, "coordinador/eventos/eventos.html", _eventos_base_context(request, selected_evento=evento if evento_id else None, form=form))
 
+    error_cupo = "" if is_new else error_de_cupo(evento, form.cleaned_data.get("cupo") or 0)
+    if error_cupo:
+        messages.error(request, error_cupo)
+        return render(request, "coordinador/eventos/eventos.html", _eventos_base_context(request, selected_evento=evento, form=form))
+
     evento = _save_evento_instance(evento=evento, cleaned_data=form.cleaned_data, user=request.user, is_new=is_new)
     if is_new:
         Inscripcion.objects.get_or_create(evento=evento, usuario=request.user, defaults={"rol": Inscripcion.ROL_COORDINADOR})
@@ -842,12 +848,24 @@ def inscripcion_guardar(request: HttpRequest) -> HttpResponse:
             entidad="Inscripcion", objeto_id=usuario.pk, detalles={"evento_id": evento.id, "rol": rol},
         )
 
+    def hay_lugar(usuario=None) -> bool:
+        if rol not in evento.ROLES_CON_LUGAR:
+            return True
+        try:
+            reservar_lugar(evento, usuario)
+        except CupoLleno as exc:
+            messages.error(request, f"{exc} Amplía el cupo del evento para inscribir a más personas.")
+            return False
+        return True
+
     if datos.get("user_id"):
         insc = get_object_or_404(
             Inscripcion.objects.select_related("usuario"), evento=evento, usuario_id=datos["user_id"]
         )
         if insc.rol in ROLES_PRIVILEGIADOS_EVENTO:
             messages.error(request, "Solo un administrador puede cambiar el rol de un coordinador.")
+            return redirect("coordinador:inscripciones")
+        if not hay_lugar(insc.usuario):
             return redirect("coordinador:inscripciones")
         insc.rol = rol
         insc.save(update_fields=["rol", "actualizado_en"])
@@ -856,6 +874,8 @@ def inscripcion_guardar(request: HttpRequest) -> HttpResponse:
         return redirect("coordinador:inscripciones")
 
     user = User.objects.filter(email__iexact=correo).first()
+    if not hay_lugar(user):
+        return redirect("coordinador:inscripciones")
     if user is not None:
         _, creada = Inscripcion.objects.get_or_create(evento=evento, usuario=user, defaults={"rol": rol})
         if not creada:

@@ -220,6 +220,8 @@ else:
             'NAME': BASE_DIR / 'db.sqlite3',
             'OPTIONS': {
                 'timeout': 20,
+                # Las transacciones se forman en fila: evita sobrepasar el cupo con registros simultáneos.
+                'transaction_mode': 'IMMEDIATE',
             }
         }
     }

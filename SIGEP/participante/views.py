@@ -18,6 +18,7 @@ from django.utils import timezone
 from administrador.models import Evento
 from coordinador.models import Inscripcion, EvaluacionProyecto as CoordEvaluacionProyecto
 from coordinador.views import _user_can_manage_evento
+from principal.cupo import CupoLleno, reservar_lugar
 from evaluador.models import EvaluacionAsignacion, EvaluacionEntrega
 
 from .forms import (
@@ -56,6 +57,7 @@ def _resolve_profile(user):
 
 
 def _asegurar_inscripcion_participante(evento: Evento, usuario) -> Inscripcion:
+    reservar_lugar(evento, usuario)
     inscripcion, _ = Inscripcion.objects.get_or_create(
         evento=evento,
         usuario=usuario,
@@ -457,8 +459,8 @@ def elegir_evento(request):
                     proyecto.estado = ProyectoParticipante.ESTADO_REGISTRADO
                     try:
                         with transaction.atomic():
-                            proyecto.save()
                             _asegurar_inscripcion_participante(evento_modal, request.user)
+                            proyecto.save()
                             _sync_project_to_coordinador_record(proyecto)
 
                         registrar_auditoria(
@@ -474,6 +476,9 @@ def elegir_evento(request):
                         return redirect(f"{request.path}?evento={evento_modal.id}")
                     except IntegrityError:
                         form.add_error(None, "Ya tienes un proyecto registrado en este evento.")
+                    except CupoLleno as exc:
+                        messages.error(request, str(exc))
+                        return redirect(f"{request.path}?evento={evento_modal.id}")
                 messages.error(request, "No fue posible registrar el proyecto. Verifica la información capturada.")
 
         if action == "editar":
@@ -488,10 +493,14 @@ def elegir_evento(request):
                 messages.error(request, "Este proyecto ya no permite edición.")
                 return redirect(f"{request.path}?evento={evento_sel.id}")
             if form.is_valid():
-                with transaction.atomic():
-                    proyecto = form.save()
-                    _asegurar_inscripcion_participante(evento_sel, request.user)
-                    _sync_project_to_coordinador_record(proyecto, titulo_anterior=titulo_anterior)
+                try:
+                    with transaction.atomic():
+                        _asegurar_inscripcion_participante(evento_sel, request.user)
+                        proyecto = form.save()
+                        _sync_project_to_coordinador_record(proyecto, titulo_anterior=titulo_anterior)
+                except CupoLleno as exc:
+                    messages.error(request, str(exc))
+                    return redirect(f"{request.path}?evento={evento_sel.id}")
                 messages.success(request, "El proyecto fue actualizado correctamente.")
                 return redirect(f"{request.path}?evento={evento_sel.id}")
             messages.error(request, "No fue posible actualizar el proyecto. Revisa los campos marcados.")
@@ -505,6 +514,7 @@ def elegir_evento(request):
         "proyecto_sel": proyecto_sel,
         "proyectos_usuario": proyectos_qs,
         "eventos_ya_inscritos": eventos_ya_inscritos,
+        "eventos_llenos": {e.pk for e in eventos if e.lleno_para(request.user)},
         "form": form,
         "abrir_modal": abrir_modal,
     })

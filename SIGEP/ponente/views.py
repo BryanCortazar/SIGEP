@@ -18,6 +18,7 @@ from administrador.models import Evento
 from administrador.utils_auditoria import registrar_auditoria
 from coordinador.models import Inscripcion
 from evaluador.models import EvaluacionAsignacion, EvaluacionEntrega
+from principal.cupo import CupoLleno, reservar_lugar
 
 from .forms import (
     GestionParticipacionForm,
@@ -264,6 +265,7 @@ def _asegurar_inscripcion_ponente(evento: Evento, usuario) -> Inscripcion:
     Garantiza que el usuario quede inscrito en el evento como PONENTE
     cuando registra o actualiza una ponencia.
     """
+    reservar_lugar(evento, usuario)
     inscripcion, _ = Inscripcion.objects.get_or_create(
         evento=evento,
         usuario=usuario,
@@ -513,6 +515,8 @@ def inscripcion(request):
                     )
                 except IntegrityError:
                     messages.error(request, "Ya tienes una ponencia registrada en este evento.")
+                except CupoLleno as exc:
+                    messages.error(request, str(exc))
 
                 return redirect(f"{request.path}?evento={evento_sel.id}")
 
@@ -571,6 +575,8 @@ def inscripcion(request):
                     messages.success(request, "La ponencia fue actualizada correctamente.")
                 except IntegrityError:
                     messages.error(request, "Ya tienes una ponencia registrada en este evento.")
+                except CupoLleno as exc:
+                    messages.error(request, str(exc))
             else:
                 messages.error(request, "No fue posible actualizar la ponencia. " + _errores_texto(form))
 
@@ -619,7 +625,8 @@ def inscripcion(request):
             ponente=request.user
         ).order_by("-actualizado_en")
 
-    puede_registrar = bool(evento_sel) and not ponencias.exists()
+    cupo_lleno = bool(evento_sel) and evento_sel.lleno_para(request.user)
+    puede_registrar = bool(evento_sel) and not ponencias.exists() and not cupo_lleno
 
     return render(request, "ponente/inscripcion/inscripcion.html", {
         "active": "inscripcion",
@@ -627,6 +634,7 @@ def inscripcion(request):
         "evento_sel": evento_sel,
         "ponencias": ponencias,
         "puede_registrar": puede_registrar,
+        "cupo_lleno": cupo_lleno and not ponencias.exists(),
         "form_registrar": PonenciaForm(),
     })
 

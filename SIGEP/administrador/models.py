@@ -33,6 +33,27 @@ class Evento(models.Model):
     creado_en = models.DateTimeField(auto_now_add=True)
     actualizado_en = models.DateTimeField(auto_now=True)
 
+    # Inscripciones que ocupan lugar; coordinadores y evaluadores no cuentan.
+    ROLES_CON_LUGAR = ("USUARIO", "PARTICIPANTE", "PONENTE")
+
+    @property
+    def lugares_ocupados(self) -> int:
+        return self.inscripciones.filter(rol__in=self.ROLES_CON_LUGAR).count()
+
+    @property
+    def texto_cupo(self) -> str:
+        if not self.cupo:
+            return "Sin límite de lugares"
+        return f"{self.lugares_ocupados} de {self.cupo} lugares ocupados"
+
+    def lleno_para(self, usuario=None) -> bool:
+        """Cupo 0 = sin límite. Quien ya ocupa un lugar no se bloquea."""
+        if not self.cupo or self.lugares_ocupados < self.cupo:
+            return False
+        return usuario is None or not self.inscripciones.filter(
+            usuario=usuario, rol__in=self.ROLES_CON_LUGAR
+        ).exists()
+
     class Meta:
         ordering = ["-creado_en"]
         verbose_name = "Evento"

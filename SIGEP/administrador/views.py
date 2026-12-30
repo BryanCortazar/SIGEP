@@ -24,6 +24,7 @@ from django.utils import timezone
 from django.utils.text import slugify
 
 from principal.correo import enlace_password, enviar_enlace_password
+from principal.cupo import error_de_cupo
 from principal.exportacion import EscritorCSV
 from principal.validadores import ValidadorArchivo
 
@@ -1111,6 +1112,10 @@ def eventos(request: HttpRequest):
                 return redirect("administrador:eventos")
 
             evento = get_object_or_404(Evento, pk=evento_id)
+            error_cupo = error_de_cupo(evento, payload["cupo"])
+            if error_cupo:
+                messages.error(request, error_cupo)
+                return redirect("administrador:eventos")
             evento.titulo = payload["titulo"]
             evento.descripcion = payload["descripcion"]
             evento.fecha = payload["fecha"]

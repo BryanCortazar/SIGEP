@@ -19,7 +19,7 @@
             class="inline-flex items-center gap-2 px-5 py-3 rounded-xl text-sm font-semibold transition
             {% if evento_sel and puede_registrar %}bg-primary text-white hover:bg-blue-700{% else %}bg-slate-200 text-slate-400 cursor-not-allowed{% endif %}">
       <span class="material-symbols-outlined text-[20px]">add</span>
-      {% if evento_sel and not puede_registrar %}Ponencia registrada{% else %}Registrar ponencia{% endif %}
+      {% if cupo_lleno %}Cupo lleno{% elif evento_sel and not puede_registrar %}Ponencia registrada{% else %}Registrar ponencia{% endif %}
     </button>
   </div>
 
@@ -63,7 +63,8 @@
           <p class="text-sm font-semibold text-slate-900">
             {{ evento_sel.nombre|default:evento_sel.titulo }}
           </p>
-          <p class="text-sm text-slate-600 mt-1">{% if puede_registrar %}Evento seleccionado para registrar tu ponencia.{% else %}Ya cuentas con una ponencia registrada en este evento.{% endif %}</p>
+          <p class="text-sm text-slate-600 mt-1">{% if cupo_lleno %}El evento ya no tiene lugares disponibles.{% elif puede_registrar %}Evento seleccionado para registrar tu ponencia.{% else %}Ya cuentas con una ponencia registrada en este evento.{% endif %}</p>
+          <p class="text-sm text-slate-600 mt-1">{{ evento_sel.texto_cupo }}</p>
         </div>
         {% endif %}
       </div>
@@ -146,12 +147,12 @@
         {% else %}
           <div class="rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-6 py-12 text-center">
             <h3 class="text-lg font-bold text-slate-900">No hay ponencias registradas</h3>
-            <p class="mt-2 text-sm text-slate-500">Ya puedes registrar tu primera ponencia.</p>
+            <p class="mt-2 text-sm text-slate-500">{% if cupo_lleno %}Este evento ya no tiene lugares disponibles.{% else %}Ya puedes registrar tu primera ponencia.{% endif %}</p>
             <button type="button"
                     {% if puede_registrar %}onclick="openModal('modalRegistrarPonencia')"{% else %}disabled{% endif %}
                     class="mt-5 inline-flex items-center gap-2 px-5 py-3 rounded-xl text-sm font-semibold {% if puede_registrar %}bg-primary text-white hover:bg-blue-700{% else %}bg-slate-200 text-slate-400 cursor-not-allowed{% endif %}">
               <span class="material-symbols-outlined text-[20px]">add</span>
-              {% if evento_sel and not puede_registrar %}Ponencia registrada{% else %}Registrar ponencia{% endif %}
+              {% if cupo_lleno %}Cupo lleno{% elif evento_sel and not puede_registrar %}Ponencia registrada{% else %}Registrar ponencia{% endif %}
             </button>
           </div>
         {% endif %}

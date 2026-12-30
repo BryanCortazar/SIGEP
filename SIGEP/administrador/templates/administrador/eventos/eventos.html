@@ -100,7 +100,7 @@
                   {{ e.fecha|date:"d M Y" }}
                 </td>
                 <td class="px-4 py-3 text-slate-700">{{ e.lugar }}</td>
-                <td class="px-4 py-3 text-slate-700">{{ e.cupo }}</td>
+                <td class="px-4 py-3 text-slate-700">{{ e.texto_cupo }}</td>
                 <td class="px-4 py-3">
                   {% if e.estado == "PUBLICADO" %}
                     <span class="text-xs font-black px-3 py-1 rounded-full bg-green-100 text-green-700">PUBLICADO</span>
@@ -204,7 +204,7 @@
         </div>
 
         <div>
-          <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Cupo</label>
+          <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Cupo (0 = sin límite)</label>
           <input name="cupo" id="evCupo" type="number" min="0" value="0"
                  class="w-full bg-slate-50 hover:bg-slate-100 focus:bg-white border-none rounded-lg py-2.5 px-4 text-sm text-slate-700 focus:ring-1 focus:ring-slate-200"/>
         </div>

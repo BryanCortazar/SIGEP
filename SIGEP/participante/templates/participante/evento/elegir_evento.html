@@ -49,6 +49,10 @@
                   <span class="material-symbols-outlined text-[18px] text-primary">location_on</span>
                   <span>{% firstof evento.lugar "Lugar por confirmar" %}</span>
                 </div>
+                <div class="flex items-center gap-2">
+                  <span class="material-symbols-outlined text-[18px] text-primary">groups</span>
+                  <span>{{ evento.texto_cupo }}</span>
+                </div>
               </div>
 
               <p class="text-sm text-slate-500 leading-relaxed min-h-[44px]">
@@ -65,6 +69,10 @@
               {% if evento.id in eventos_ya_inscritos %}
                 <button type="button" disabled class="flex-1 h-11 rounded-xl bg-slate-100 text-slate-400 text-sm font-medium cursor-not-allowed">
                   Ya inscrito
+                </button>
+              {% elif evento.id in eventos_llenos %}
+                <button type="button" disabled class="flex-1 h-11 rounded-xl bg-slate-100 text-slate-400 text-sm font-medium cursor-not-allowed">
+                  Cupo lleno
                 </button>
               {% else %}
                 <button
