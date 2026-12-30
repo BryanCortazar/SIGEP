@@ -14,13 +14,13 @@
       </p>
     </div>
 
-    <button type="button"
+    {% if 'pon_submissions_create' in permisos %}<button type="button"
             {% if evento_sel and puede_registrar %}onclick="openModal('modalRegistrarPonencia')"{% else %}disabled{% endif %}
             class="inline-flex items-center gap-2 px-5 py-3 rounded-xl text-sm font-semibold transition
             {% if evento_sel and puede_registrar %}bg-primary text-white hover:bg-blue-700{% else %}bg-slate-200 text-slate-400 cursor-not-allowed{% endif %}">
       <span class="material-symbols-outlined text-[20px]">add</span>
       {% if cupo_lleno %}Cupo lleno{% elif evento_sel and not puede_registrar %}Ponencia registrada{% else %}Registrar ponencia{% endif %}
-    </button>
+    </button>{% endif %}
   </div>
 
   <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
@@ -122,23 +122,23 @@
                   </div>
 
                   <div class="flex flex-row xl:flex-col gap-2 xl:min-w-[180px]">
-                    <button type="button"
+                    {% if 'pon_submissions_update' in permisos %}<button type="button"
                             onclick="populateEditModal('{{ ponencia.id }}', '{{ ponencia.titulo|escapejs }}', '{{ ponencia.tipo|default:''|escapejs }}', '{{ ponencia.area_tematica|default:''|escapejs }}', '{{ ponencia.resumen|default:''|escapejs }}', '{{ ponencia.autores|default:''|escapejs }}')"
                             {% if not ponencia.puede_editar %}disabled{% endif %}
                             class="inline-flex justify-center items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium border transition
                             {% if ponencia.puede_editar %}border-slate-300 bg-white text-slate-700 hover:border-primary hover:text-primary{% else %}border-slate-200 bg-slate-100 text-slate-400 cursor-not-allowed{% endif %}">
                       <span class="material-symbols-outlined text-[18px]">edit</span>
                       Editar
-                    </button>
+                    </button>{% endif %}
 
-                    <button type="button"
+                    {% if 'pon_submissions_delete' in permisos %}<button type="button"
                             onclick="prepareDeleteModal('{{ ponencia.id }}', '{{ ponencia.titulo|escapejs }}')"
                             {% if not ponencia.puede_editar %}disabled{% endif %}
                             class="inline-flex justify-center items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium transition
                             {% if ponencia.puede_editar %}bg-red-50 text-red-700 hover:bg-red-100 border border-red-200{% else %}bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed{% endif %}">
                       <span class="material-symbols-outlined text-[18px]">delete</span>
                       Eliminar
-                    </button>
+                    </button>{% endif %}
                   </div>
                 </div>
               </article>
@@ -148,12 +148,12 @@
           <div class="rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-6 py-12 text-center">
             <h3 class="text-lg font-bold text-slate-900">No hay ponencias registradas</h3>
             <p class="mt-2 text-sm text-slate-500">{% if cupo_lleno %}Este evento ya no tiene lugares disponibles.{% else %}Ya puedes registrar tu primera ponencia.{% endif %}</p>
-            <button type="button"
+            {% if 'pon_submissions_create' in permisos %}<button type="button"
                     {% if puede_registrar %}onclick="openModal('modalRegistrarPonencia')"{% else %}disabled{% endif %}
                     class="mt-5 inline-flex items-center gap-2 px-5 py-3 rounded-xl text-sm font-semibold {% if puede_registrar %}bg-primary text-white hover:bg-blue-700{% else %}bg-slate-200 text-slate-400 cursor-not-allowed{% endif %}">
               <span class="material-symbols-outlined text-[20px]">add</span>
               {% if cupo_lleno %}Cupo lleno{% elif evento_sel and not puede_registrar %}Ponencia registrada{% else %}Registrar ponencia{% endif %}
-            </button>
+            </button>{% endif %}
           </div>
         {% endif %}
       </div>

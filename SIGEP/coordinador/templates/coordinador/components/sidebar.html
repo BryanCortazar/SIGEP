@@ -22,54 +22,54 @@
       </a>
 
       {# ✅ Opción 2: Gestión de eventos (cards) #}
-      <a href="{% url 'coordinador:gestion_evento' %}"
+      {% if 'coord_events_view' in permisos %}<a href="{% url 'coordinador:gestion_evento' %}"
          class="flex items-center gap-3 px-4 py-3 rounded-lg transition-all group
                 {% if active == 'gestion' %}bg-primary text-white shadow-lg shadow-primary/20{% else %}text-slate-400 hover:text-white hover:bg-white/5{% endif %}">
         <span class="material-symbols-outlined text-[20px]">event_note</span>
         <span class="text-sm font-medium">Gestión de eventos</span>
-      </a>
+      </a>{% endif %}
 
-      <a href="{% url 'coordinador:cronograma' %}"
+      {% if 'coord_schedule_manage' in permisos %}<a href="{% url 'coordinador:cronograma' %}"
          class="flex items-center gap-3 px-4 py-3 rounded-lg transition-all group
                 {% if active == 'cronograma' %}bg-primary text-white shadow-lg shadow-primary/20{% else %}text-slate-400 hover:text-white hover:bg-white/5{% endif %}">
         <span class="material-symbols-outlined text-[20px]">schedule</span>
         <span class="text-sm font-medium">Cronograma</span>
-      </a>
+      </a>{% endif %}
 
-      <a href="{% url 'coordinador:inscripciones' %}"
+      {% if 'coord_registrations_manage' in permisos %}<a href="{% url 'coordinador:inscripciones' %}"
          class="flex items-center gap-3 px-4 py-3 rounded-lg transition-all group
                 {% if active == 'inscripciones' %}bg-primary text-white shadow-lg shadow-primary/20{% else %}text-slate-400 hover:text-white hover:bg-white/5{% endif %}">
         <span class="material-symbols-outlined text-[20px]">group</span>
         <span class="text-sm font-medium">Inscripciones</span>
-      </a>
+      </a>{% endif %}
 
-      <a href="{% url 'coordinador:evaluadores' %}"
+      {% if 'coord_evaluators_manage' in permisos %}<a href="{% url 'coordinador:evaluadores' %}"
          class="flex items-center gap-3 px-4 py-3 rounded-lg transition-all group
                 {% if active == 'evaluadores' %}bg-primary text-white shadow-lg shadow-primary/20{% else %}text-slate-400 hover:text-white hover:bg-white/5{% endif %}">
         <span class="material-symbols-outlined text-[20px]">fact_check</span>
         <span class="text-sm font-medium">Evaluadores</span>
-      </a>
+      </a>{% endif %}
 
-      <a href="{% url 'coordinador:rubricas' %}"
+      {% if 'coord_rubrics_manage' in permisos %}<a href="{% url 'coordinador:rubricas' %}"
          class="flex items-center gap-3 px-4 py-3 rounded-lg transition-all group
                 {% if active == 'rubricas' %}bg-primary text-white shadow-lg shadow-primary/20{% else %}text-slate-400 hover:text-white hover:bg-white/5{% endif %}">
         <span class="material-symbols-outlined text-[20px]">assignment</span>
         <span class="text-sm font-medium">Rúbricas</span>
-      </a>
+      </a>{% endif %}
 
-      <a href="{% url 'coordinador:espacios' %}"
+      {% if 'coord_spaces_manage' in permisos %}<a href="{% url 'coordinador:espacios' %}"
          class="flex items-center gap-3 px-4 py-3 rounded-lg transition-all group
                 {% if active == 'espacios' %}bg-primary text-white shadow-lg shadow-primary/20{% else %}text-slate-400 hover:text-white hover:bg-white/5{% endif %}">
         <span class="material-symbols-outlined text-[20px]">location_on</span>
         <span class="text-sm font-medium">Espacios</span>
-      </a>
+      </a>{% endif %}
 
-      <a href="{% url 'coordinador:reportes' %}"
+      {% if 'coord_reports_view' in permisos %}<a href="{% url 'coordinador:reportes' %}"
          class="flex items-center gap-3 px-4 py-3 rounded-lg transition-all group
                 {% if active == 'reportes' %}bg-primary text-white shadow-lg shadow-primary/20{% else %}text-slate-400 hover:text-white hover:bg-white/5{% endif %}">
         <span class="material-symbols-outlined text-[20px]">description</span>
         <span class="text-sm font-medium">Reportes</span>
-      </a>
+      </a>{% endif %}
 
       <a href="{% url 'coordinador:configuracion' %}"
          class="flex items-center gap-3 px-4 py-3 rounded-lg transition-all group

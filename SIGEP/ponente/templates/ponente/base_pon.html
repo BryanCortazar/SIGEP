@@ -76,23 +76,23 @@
           </a>
         </li>
 
-        <li>
+        {% if 'pon_events_view' in permisos %}<li>
           <a href="{% url 'ponente:inscripcion' %}"
              class="flex items-center gap-3 px-4 py-3 rounded-xl transition
              {% if active == 'inscripcion' %}bg-primary text-white{% else %}text-slate-300 hover:bg-slate-800 hover:text-white{% endif %}">
             <span class="material-symbols-outlined">how_to_reg</span>
             <span class="text-sm font-medium">Inscripción</span>
           </a>
-        </li>
+        </li>{% endif %}
 
-        <li>
+        {% if 'pon_materials_upload' in permisos %}<li>
           <a href="{% url 'ponente:participacion' %}"
              class="flex items-center gap-3 px-4 py-3 rounded-xl transition
              {% if active == 'participacion' %}bg-primary text-white{% else %}text-slate-300 hover:bg-slate-800 hover:text-white{% endif %}">
             <span class="material-symbols-outlined">folder_open</span>
             <span class="text-sm font-medium">Gestionar participación</span>
           </a>
-        </li>
+        </li>{% endif %}
 
         <li>
           <a href="{% url 'ponente:horario' %}"
@@ -121,14 +121,14 @@
           </a>
         </li>
 
-        <li>
+        {% if 'pon_constancias_view' in permisos %}<li>
           <a href="{% url 'ponente:constancia' %}"
              class="flex items-center gap-3 px-4 py-3 rounded-xl transition
              {% if active == 'constancia' %}bg-primary text-white{% else %}text-slate-300 hover:bg-slate-800 hover:text-white{% endif %}">
             <span class="material-symbols-outlined">workspace_premium</span>
             <span class="text-sm font-medium">Generar constancia</span>
           </a>
-        </li>
+        </li>{% endif %}
 
         <li>
           <a href="{% url 'ponente:configuracion' %}"

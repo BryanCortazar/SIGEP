@@ -61,36 +61,36 @@
             <span class="text-sm font-medium">Panel principal</span>
           </a>
         </li>
-        <li>
+        {% if 'part_events_view' in permisos %}<li>
           <a href="{% url 'participante:elegir_evento' %}" class="flex items-center gap-3 px-4 py-3 rounded-xl transition {% if active == 'elegir_evento' %}bg-primary text-white{% else %}text-slate-300 hover:bg-slate-800 hover:text-white{% endif %}">
             <span class="material-symbols-outlined">event_available</span>
             <span class="text-sm font-medium">Elegir evento</span>
           </a>
-        </li>
-        <li>
+        </li>{% endif %}
+        {% if 'part_registrations_update' in permisos %}<li>
           <a href="{% url 'participante:gestionar_participacion' %}" class="flex items-center gap-3 px-4 py-3 rounded-xl transition {% if active == 'gestionar_participacion' %}bg-primary text-white{% else %}text-slate-300 hover:bg-slate-800 hover:text-white{% endif %}">
             <span class="material-symbols-outlined">folder_managed</span>
             <span class="text-sm font-medium">Gestionar participación</span>
           </a>
-        </li>
-        <li>
+        </li>{% endif %}
+        {% if 'part_events_view' in permisos %}<li>
           <a href="{% url 'participante:programa' %}" class="flex items-center gap-3 px-4 py-3 rounded-xl transition {% if active == 'programa' %}bg-primary text-white{% else %}text-slate-300 hover:bg-slate-800 hover:text-white{% endif %}">
             <span class="material-symbols-outlined">calendar_month</span>
             <span class="text-sm font-medium">Programa</span>
           </a>
-        </li>
+        </li>{% endif %}
         <li>
           <a href="{% url 'participante:mi_pase' %}" class="flex items-center gap-3 px-4 py-3 rounded-xl transition {% if active == 'mi_pase' %}bg-primary text-white{% else %}text-slate-300 hover:bg-slate-800 hover:text-white{% endif %}">
             <span class="material-symbols-outlined">badge</span>
             <span class="text-sm font-medium">Mi pase</span>
           </a>
         </li>
-        <li>
+        {% if 'part_constancias_view' in permisos %}<li>
           <a href="{% url 'participante:constancia' %}" class="flex items-center gap-3 px-4 py-3 rounded-xl transition {% if active == 'constancia' %}bg-primary text-white{% else %}text-slate-300 hover:bg-slate-800 hover:text-white{% endif %}">
             <span class="material-symbols-outlined">verified</span>
             <span class="text-sm font-medium">Constancia</span>
           </a>
-        </li>
+        </li>{% endif %}
         <li>
           <a href="{% url 'participante:configuracion' %}" class="flex items-center gap-3 px-4 py-3 rounded-xl transition {% if active == 'configuracion' %}bg-primary text-white{% else %}text-slate-300 hover:bg-slate-800 hover:text-white{% endif %}">
             <span class="material-symbols-outlined">settings</span>

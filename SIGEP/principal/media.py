@@ -13,6 +13,8 @@ from django.contrib.auth.decorators import login_required
 from django.core.files.storage import default_storage
 from django.http import FileResponse, Http404
 
+from .permisos import permisos_de
+
 # (app, modelo, campos de archivo, atributo del dueño, ruta al evento, ruta al registro evaluable)
 _ARCHIVOS = (
     ("principal", "Usuario", ("foto",), "self", None, None),
@@ -57,6 +59,8 @@ def _puede_ver(usuario, registro, dueno, evento, evaluable) -> bool:
             return True
 
     if evento and usuario.rol == "COOR":
+        if registro._meta.model_name == "reporte" and "coord_reports_view" not in permisos_de(usuario):
+            return False
         from coordinador.views import _user_can_manage_evento
 
         if _user_can_manage_evento(usuario, _atributo(registro, evento)):

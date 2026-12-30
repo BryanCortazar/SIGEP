@@ -4,8 +4,10 @@ from urllib.parse import quote
 
 from django.conf import settings
 from django.contrib import messages
-from django.shortcuts import redirect
+from django.shortcuts import redirect, render
 from django.urls import NoReverseMatch, reverse
+
+from .permisos import puede_acceder
 
 
 # Rutas públicas o semipúblicas que no deben bloquearse por prefijo de módulo.
@@ -76,6 +78,11 @@ def redirect_to_user_panel(request):
     return redirect(resolve_panel_url_name(request.user))
 
 
+# Módulos cuyas pantallas se controlan con la matriz de permisos. El de administración
+# no está porque solo entra el rol ADMIN, que siempre tiene acceso total.
+MODULOS_CON_PERMISOS = {"coordinador", "evaluador", "ponente", "participante"}
+
+
 class RoleAccessMiddleware:
     """
     Control centralizado de acceso por módulo.
@@ -116,3 +123,12 @@ class RoleAccessMiddleware:
             break
 
         return self.get_response(request)
+
+    def process_view(self, request, view_func, view_args, view_kwargs):
+        """Permisos por acción asignados en "Roles y permisos"."""
+        if request.resolver_match.app_name not in MODULOS_CON_PERMISOS or puede_acceder(request):
+            return None
+        return render(
+            request, "principal/sin_permiso.html",
+            {"panel_url": reverse(resolve_panel_url_name(request.user))}, status=403,
+        )

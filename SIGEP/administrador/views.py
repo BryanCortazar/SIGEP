@@ -26,6 +26,7 @@ from django.utils.text import slugify
 from principal.correo import enlace_password, enviar_enlace_password
 from principal.cupo import error_de_cupo
 from principal.exportacion import EscritorCSV
+from principal.permisos import CATALOGO, codigos_de_rol, con_requeridos, nombre_grupo
 from principal.validadores import ValidadorArchivo
 
 from .models import AuditoriaLog, ConfiguracionSistema, Evento
@@ -70,79 +71,23 @@ def _role_label(role_code: str) -> str:
 
 
 def _role_group_name(role_code: str) -> str:
-    return f"SIGEP_ROLE_{role_code}"
+    return nombre_grupo(role_code)
 
 
-def _permission_catalog() -> list[dict]:
+def _permission_catalog(role_code: str = "ADMIN") -> list[dict]:
+    """Bloques asignables a un rol: los de su propio módulo, o todos para el administrador."""
     return [
         {
-            "module": "Administrador",
-            "items": [
-                {"code": "adm_dashboard_view", "name": "Ver panel de control", "desc": "Permite acceder al dashboard administrativo y consultar sus indicadores."},
-                {"code": "adm_users_view", "name": "Ver usuarios", "desc": "Permite consultar el listado de usuarios y sus datos generales."},
-                {"code": "adm_users_create", "name": "Crear usuarios", "desc": "Permite registrar nuevas cuentas de usuario en el sistema."},
-                {"code": "adm_users_update", "name": "Editar usuarios", "desc": "Permite actualizar datos, rol y estado de usuarios existentes."},
-                {"code": "adm_users_delete", "name": "Eliminar usuarios", "desc": "Permite eliminar cuentas de usuario. Debe reservarse al administrador."},
-                {"code": "adm_roles_view", "name": "Ver roles y permisos", "desc": "Permite abrir la matriz de acceso y consultar permisos por rol."},
-                {"code": "adm_roles_manage", "name": "Gestionar roles y permisos", "desc": "Permite asignar y retirar permisos a cada rol operativo."},
-                {"code": "adm_events_view", "name": "Ver eventos", "desc": "Permite acceder a la gestión central de eventos."},
-                {"code": "adm_events_manage", "name": "Gestionar eventos", "desc": "Permite crear, editar, publicar y cerrar eventos desde administración."},
-                {"code": "adm_audit_view", "name": "Ver auditoría", "desc": "Permite consultar la bitácora de movimientos del sistema."},
-                {"code": "adm_audit_export", "name": "Exportar auditoría", "desc": "Permite exportar la bitácora y reportes de control."},
-                {"code": "adm_config_view", "name": "Ver configuración", "desc": "Permite acceder a la configuración general del sistema."},
-                {"code": "adm_config_update", "name": "Editar configuración", "desc": "Permite modificar parámetros de seguridad, soporte y mantenimiento."},
-            ],
-        },
-        {
-            "module": "Coordinador",
-            "items": [
-                {"code": "coord_dashboard_view", "name": "Ver panel coordinador", "desc": "Permite acceder al panel principal del módulo coordinador."},
-                {"code": "coord_events_view", "name": "Ver eventos coordinados", "desc": "Permite consultar eventos y datos operativos del módulo coordinador."},
-                {"code": "coord_events_manage", "name": "Gestionar eventos coordinados", "desc": "Permite intervenir información operativa generada por coordinación."},
-                {"code": "coord_evaluators_manage", "name": "Gestionar evaluadores", "desc": "Permite asignar y administrar evaluadores o jurados."},
-                {"code": "coord_rubrics_manage", "name": "Gestionar rúbricas", "desc": "Permite crear, editar y controlar rúbricas del módulo coordinador."},
-                {"code": "coord_spaces_manage", "name": "Gestionar espacios", "desc": "Permite asignar, editar y liberar espacios o salas del evento."},
-                {"code": "coord_reports_view", "name": "Ver reportes coordinador", "desc": "Permite consultar información consolidada del módulo coordinador."},
-            ],
-        },
-        {
-            "module": "Evaluador",
-            "items": [
-                {"code": "eval_dashboard_view", "name": "Ver panel evaluador", "desc": "Permite acceder al dashboard de evaluaciones y asignaciones."},
-                {"code": "eval_projects_view", "name": "Ver proyectos asignados", "desc": "Permite consultar los proyectos cargados para evaluación."},
-                {"code": "eval_projects_score", "name": "Evaluar proyectos", "desc": "Permite calificar, emitir dictámenes y registrar resultados."},
-                {"code": "eval_rubrics_view", "name": "Ver rúbricas", "desc": "Permite consultar rúbricas disponibles para la evaluación."},
-                {"code": "eval_deliveries_review", "name": "Revisar entregas", "desc": "Permite revisar evidencias y documentos vinculados a proyectos."},
-                {"code": "eval_reports_view", "name": "Ver reportes evaluador", "desc": "Permite consultar salidas y reportes del módulo evaluador."},
-            ],
-        },
-        {
-            "module": "Ponente",
-            "items": [
-                {"code": "pon_dashboard_view", "name": "Ver panel ponente", "desc": "Permite acceder al panel del ponente y su estatus general."},
-                {"code": "pon_events_view", "name": "Ver eventos disponibles", "desc": "Permite consultar eventos y convocatorias habilitadas para ponentes."},
-                {"code": "pon_submissions_create", "name": "Registrar ponencias", "desc": "Permite capturar nuevas propuestas o ponencias."},
-                {"code": "pon_submissions_update", "name": "Editar ponencias", "desc": "Permite actualizar información y materiales de una ponencia."},
-                {"code": "pon_submissions_delete", "name": "Eliminar ponencias", "desc": "Permite retirar registros de ponencias cuando proceda."},
-                {"code": "pon_materials_upload", "name": "Cargar materiales", "desc": "Permite subir presentaciones, anexos y material complementario."},
-            ],
-        },
-        {
-            "module": "Participante",
-            "items": [
-                {"code": "part_dashboard_view", "name": "Ver panel participante", "desc": "Permite acceder al panel general del participante."},
-                {"code": "part_events_view", "name": "Ver eventos disponibles", "desc": "Permite consultar la oferta de eventos abiertos al participante."},
-                {"code": "part_registrations_create", "name": "Registrar inscripciones", "desc": "Permite realizar inscripciones a eventos o actividades."},
-                {"code": "part_registrations_update", "name": "Editar inscripciones", "desc": "Permite ajustar datos de inscripción o participación."},
-                {"code": "part_registrations_delete", "name": "Cancelar inscripciones", "desc": "Permite anular registros de inscripción cuando corresponda."},
-                {"code": "part_constancias_view", "name": "Ver constancias", "desc": "Permite consultar constancias, comprobantes o resultados del participante."},
-            ],
-        },
+            "module": modulo,
+            "items": [{"code": codigo, "name": nombre, "desc": desc} for codigo, nombre, desc in permisos],
+        }
+        for rol, (modulo, permisos) in CATALOGO.items()
+        if role_code in ("ADMIN", rol)
     ]
 
 
 def _all_permission_codes() -> set[str]:
-    return {item["code"] for block in _permission_catalog() for item in block["items"]}
+    return codigos_de_rol("ADMIN")
 
 
 def _permission_content_type() -> ContentType:
@@ -188,12 +133,12 @@ def _sync_role_members(role_code: str) -> int:
     return count
 
 
-def _filter_permission_catalog(current_codes: set[str], q: str, module_filter: str) -> list[dict]:
+def _filter_permission_catalog(role_code: str, current_codes: set[str], q: str, module_filter: str) -> list[dict]:
     q_norm = (q or "").strip().lower()
     module_norm = (module_filter or "").strip().lower()
     filtered = []
 
-    for block in _permission_catalog():
+    for block in _permission_catalog(role_code):
         block_slug = slugify(block["module"])
         if module_norm and block_slug != module_norm:
             continue
@@ -992,8 +937,8 @@ def roles(request: HttpRequest):
     module_filter = (request.GET.get("module") or "").strip().lower()
     selected_group = Group.objects.get(name=_role_group_name(selected_role))
     ct = _permission_content_type()
-    all_codes = _all_permission_codes()
-    current_codes = set(selected_group.permissions.filter(content_type=ct).values_list("codename", flat=True))
+    all_codes = codigos_de_rol(selected_role)
+    current_codes = all_codes & set(selected_group.permissions.filter(content_type=ct).values_list("codename", flat=True))
 
     if selected_role == "ADMIN" and current_codes != all_codes:
         selected_group.permissions.set(Permission.objects.filter(content_type=ct, codename__in=all_codes))
@@ -1007,9 +952,17 @@ def roles(request: HttpRequest):
 
         selected_role = submitted_role
         selected_group = Group.objects.get(name=_role_group_name(selected_role))
-        current_codes = set(selected_group.permissions.filter(content_type=ct).values_list("codename", flat=True))
+        all_codes = codigos_de_rol(selected_role)
+        current_codes = all_codes & set(selected_group.permissions.filter(content_type=ct).values_list("codename", flat=True))
 
-        desired_codes = set(request.POST.getlist("perms")) & all_codes
+        # Con un filtro activo solo se envían los permisos visibles; los ocultos se conservan.
+        visibles = {
+            item["code"]
+            for block in _filter_permission_catalog(selected_role, current_codes, q, module_filter)
+            for item in block["items"]
+        }
+        marcados = set(request.POST.getlist("perms")) & visibles
+        desired_codes = con_requeridos(marcados | (current_codes - visibles))
         if selected_role == "ADMIN":
             desired_codes = set(all_codes)
 
@@ -1040,10 +993,10 @@ def roles(request: HttpRequest):
 
         return redirect(f"{reverse('administrador:roles')}?{urlencode(query_args)}")
 
-    catalog = _filter_permission_catalog(current_codes, q, module_filter)
+    catalog = _filter_permission_catalog(selected_role, current_codes, q, module_filter)
     module_options = [
         {"slug": slugify(block["module"]), "label": block["module"]}
-        for block in _permission_catalog()
+        for block in _permission_catalog(selected_role)
     ]
 
     stats_total_permissions = len(all_codes)

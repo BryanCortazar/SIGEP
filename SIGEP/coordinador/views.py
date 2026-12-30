@@ -24,6 +24,7 @@ from django.views.decorators.http import require_POST
 
 from principal.cupo import CupoLleno, error_de_cupo, reservar_lugar
 from principal.exportacion import EscritorCSV, celda_segura
+from principal.permisos import permisos_de
 from principal.validadores import ValidadorArchivo
 
 from .forms import (
@@ -720,13 +721,14 @@ def gestion_evento(request: HttpRequest) -> HttpResponse:
     if redir:
         return redir
     operation_cards = [
-        {"title": "Registrar cronograma", "url": "coordinador:cronograma", "icon": "calendar_month", "desc": "Define fechas y sesiones del evento.", "tone": "blue"},
-        {"title": "Administrar inscripciones", "url": "coordinador:inscripciones", "icon": "groups", "desc": "Gestiona participantes y ponentes.", "tone": "emerald"},
-        {"title": "Asignar evaluadores", "url": "coordinador:evaluadores", "icon": "fact_check", "desc": "Vincula jurados expertos.", "tone": "orange"},
-        {"title": "Gestión de rúbricas", "url": "coordinador:rubricas", "icon": "rule", "desc": "Criterios y escalas de evaluación.", "tone": "purple"},
-        {"title": "Asignar espacios", "url": "coordinador:espacios", "icon": "meeting_room", "desc": "Aulas, auditorios y salas virtuales.", "tone": "yellow"},
-        {"title": "Reportes", "url": "coordinador:reportes", "icon": "bar_chart", "desc": "Estadísticas y exportables.", "tone": "red"},
+        {"title": "Registrar cronograma", "url": "coordinador:cronograma", "permiso": "coord_schedule_manage", "icon": "calendar_month", "desc": "Define fechas y sesiones del evento.", "tone": "blue"},
+        {"title": "Administrar inscripciones", "url": "coordinador:inscripciones", "permiso": "coord_registrations_manage", "icon": "groups", "desc": "Gestiona participantes y ponentes.", "tone": "emerald"},
+        {"title": "Asignar evaluadores", "url": "coordinador:evaluadores", "permiso": "coord_evaluators_manage", "icon": "fact_check", "desc": "Vincula jurados expertos.", "tone": "orange"},
+        {"title": "Gestión de rúbricas", "url": "coordinador:rubricas", "permiso": "coord_rubrics_manage", "icon": "rule", "desc": "Criterios y escalas de evaluación.", "tone": "purple"},
+        {"title": "Asignar espacios", "url": "coordinador:espacios", "permiso": "coord_spaces_manage", "icon": "meeting_room", "desc": "Aulas, auditorios y salas virtuales.", "tone": "yellow"},
+        {"title": "Reportes", "url": "coordinador:reportes", "permiso": "coord_reports_view", "icon": "bar_chart", "desc": "Estadísticas y exportables.", "tone": "red"},
     ]
+    operation_cards = [c for c in operation_cards if c["permiso"] in permisos_de(request.user)]
     return render(request, "coordinador/eventos/gestion.html", {"active": "eventos", "evento": evento, "selected_stats": _evento_related_counts(evento), "operation_cards": operation_cards})
 
 

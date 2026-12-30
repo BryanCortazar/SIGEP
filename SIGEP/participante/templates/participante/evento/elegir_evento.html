@@ -74,7 +74,7 @@
                 <button type="button" disabled class="flex-1 h-11 rounded-xl bg-slate-100 text-slate-400 text-sm font-medium cursor-not-allowed">
                   Cupo lleno
                 </button>
-              {% else %}
+              {% elif 'part_registrations_create' in permisos %}
                 <button
                   type="button"
                   class="openRegisterModal flex-1 h-11 rounded-xl bg-primary text-white hover:bg-primary-dark text-sm font-medium"
@@ -125,7 +125,7 @@
                 <td class="py-4 pr-4 text-slate-600">{{ proyecto.get_estado_programacion_display }}</td>
                 <td class="py-4 pr-4">
                   <div class="flex gap-2 flex-wrap">
-                    {% if proyecto.puede_editar %}
+                    {% if proyecto.puede_editar and 'part_registrations_update' in permisos %}
                       <button
                         type="button"
                         class="openEditModal px-3 py-2 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50"
@@ -148,14 +148,14 @@
                         Editar
                       </button>
                     {% endif %}
-                    <button
+                    {% if 'part_registrations_delete' in permisos %}<button
                       type="button"
                       class="openDeleteModal px-3 py-2 rounded-lg bg-red-50 text-red-700 hover:bg-red-100"
                       data-delete-url="{% url 'participante:eliminar_proyecto' proyecto.id %}"
                       data-proyecto-label="{{ proyecto.nombre_proyecto|escape }}"
                     >
                       Eliminar
-                    </button>
+                    </button>{% endif %}
                   </div>
                 </td>
               </tr>
