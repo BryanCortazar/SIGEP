@@ -1237,17 +1237,13 @@ def configuracion(request: HttpRequest):
 
         "seguridad_max_intentos_login": {"default": "5"},
         "seguridad_bloqueo_minutos": {"default": "15"},
-        "seguridad_requiere_2fa": {"default": "0"},
 
         "notif_email_habilitado": {"default": "1"},
         "notif_email_remitente": {"default": getattr(settings, "DEFAULT_FROM_EMAIL", "") or ""},
         "notif_email_asunto_base": {"default": "SIGEP | Notificación"},
-
-        "mantenimiento_modo": {"default": "0"},
-        "mantenimiento_mensaje": {"default": "Sistema en mantenimiento. Intenta más tarde."},
     }
 
-    boolean_keys = {"seguridad_requiere_2fa", "notif_email_habilitado", "mantenimiento_modo"}
+    boolean_keys = {"notif_email_habilitado"}
 
     def get_config_value(key: str) -> str:
         obj = ConfiguracionSistema.objects.filter(clave=key).first()

@@ -273,14 +273,10 @@
                 <input type="number" min="1" name="seguridad_bloqueo_minutos" value="{{ cfg.seguridad_bloqueo_minutos }}"
                        class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm text-slate-800 focus:border-primary focus:ring-primary">
               </div>
-              <label class="inline-flex items-center gap-3 cursor-pointer">
-                <input type="checkbox" name="seguridad_requiere_2fa" class="rounded border-slate-300 text-primary focus:ring-primary" {% if cfg_bool.seguridad_requiere_2fa %}checked{% endif %}>
-                <span class="text-sm text-slate-700">Requerir segundo factor de autenticación</span>
-              </label>
             </div>
 
             <div class="rounded-2xl border border-slate-200 p-5 space-y-4">
-              <h4 class="font-bold text-slate-900">Notificaciones y mantenimiento</h4>
+              <h4 class="font-bold text-slate-900">Notificaciones</h4>
               <label class="inline-flex items-center gap-3 cursor-pointer">
                 <input type="checkbox" name="notif_email_habilitado" class="rounded border-slate-300 text-primary focus:ring-primary" {% if cfg_bool.notif_email_habilitado %}checked{% endif %}>
                 <span class="text-sm text-slate-700">Habilitar correo saliente</span>
@@ -294,15 +290,6 @@
                 <label class="block text-xs font-bold text-slate-500 uppercase tracking-wide">Asunto base</label>
                 <input type="text" name="notif_email_asunto_base" value="{{ cfg.notif_email_asunto_base }}"
                        class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm text-slate-800 focus:border-primary focus:ring-primary">
-              </div>
-              <label class="inline-flex items-center gap-3 cursor-pointer">
-                <input type="checkbox" name="mantenimiento_modo" class="rounded border-slate-300 text-primary focus:ring-primary" {% if cfg_bool.mantenimiento_modo %}checked{% endif %}>
-                <span class="text-sm text-slate-700">Activar modo mantenimiento</span>
-              </label>
-              <div class="space-y-2">
-                <label class="block text-xs font-bold text-slate-500 uppercase tracking-wide">Mensaje de mantenimiento</label>
-                <textarea name="mantenimiento_mensaje" rows="3"
-                          class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm text-slate-800 focus:border-primary focus:ring-primary">{{ cfg.mantenimiento_mensaje }}</textarea>
               </div>
             </div>
           </div>
