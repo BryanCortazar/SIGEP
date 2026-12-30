@@ -4,7 +4,7 @@
 <head>
   <meta charset="utf-8"/>
   <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
-  <title>{% block title %}SIGEP - Evaluador{% endblock %}</title>
+  <title>{% block title %}{{ sistema.nombre }} - Evaluador{% endblock %}</title>
   <link href="https://fonts.googleapis.com" rel="preconnect"/>
   <link crossorigin href="https://fonts.gstatic.com" rel="preconnect"/>
   <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet"/>
@@ -39,7 +39,7 @@
         <span class="material-symbols-outlined text-xl">school</span>
       </div>
       <div class="flex flex-col">
-        <h1 class="text-xl font-bold tracking-tight text-white">SIGEP</h1>
+        <h1 class="text-xl font-bold tracking-tight text-white">{{ sistema.nombre }}</h1>
         <span class="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Evaluador</span>
       </div>
     </div>
@@ -67,7 +67,7 @@
   <main class="flex-1 flex flex-col overflow-hidden bg-background-light">
     <header class="bg-white border-b border-slate-200 px-8 py-4 flex justify-between items-center sticky top-0 z-10">
       <div>
-        <p class="text-xs uppercase tracking-widest text-slate-400 font-bold">SIGEP</p>
+        <p class="text-xs uppercase tracking-widest text-slate-400 font-bold">{{ sistema.nombre }}</p>
         <p class="text-sm text-slate-600">Módulo de evaluador</p>
       </div>
       <div class="flex items-center gap-4">
@@ -106,7 +106,7 @@
             </span>
           </div>
           <div>
-            <p class="text-xs font-semibold uppercase tracking-[0.22em] text-primary">SIGEP</p>
+            <p class="text-xs font-semibold uppercase tracking-[0.22em] text-primary">{{ sistema.nombre }}</p>
             <h3 class="mt-1 text-lg font-bold text-slate-900">
               {% for m in messages %}
                 {% if forloop.first %}

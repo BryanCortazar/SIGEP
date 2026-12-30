@@ -1,6 +1,6 @@
 {% extends "participante/base_part.html" %}
 
-{% block title %}Participante: Mi pase - SIGEP{% endblock %}
+{% block title %}Participante: Mi pase - {{ sistema.nombre }}{% endblock %}
 {% block section_label %}Acceso{% endblock %}
 {% block section_title %}Mi pase{% endblock %}
 
@@ -24,7 +24,7 @@
     {% if proyecto %}
     <div class="mt-6 rounded-2xl border border-slate-200 overflow-hidden">
       <div class="bg-primary px-6 py-5 text-white">
-        <p class="text-sm opacity-90">SIGEP · Pase de acceso</p>
+        <p class="text-sm opacity-90">{{ sistema.nombre }} · Pase de acceso</p>
         <h4 class="mt-2 text-2xl font-bold">{{ nombre_participante }}</h4>
         <p class="mt-1 text-sm opacity-90">{{ proyecto_nombre }}</p>
       </div>

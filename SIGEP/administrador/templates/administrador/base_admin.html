@@ -5,7 +5,7 @@
   <meta charset="utf-8"/>
   <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
 
-  <title>{% block title %}SIGEP | Administración{% endblock %}</title>
+  <title>{% block title %}{{ sistema.nombre }} | Administración{% endblock %}</title>
 
   <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
 
@@ -89,7 +89,7 @@
           </div>
           <div>
             <h3 class="text-base font-bold text-slate-900 leading-tight">Notificación del sistema</h3>
-            <p class="text-xs text-slate-500">SIGEP • Administración</p>
+            <p class="text-xs text-slate-500">{{ sistema.nombre }} • Administración</p>
           </div>
         </div>
 
@@ -119,7 +119,7 @@
               {% endif %}
             </div>
 
-            <div class="flex-1">
+            <div class="flex-1 min-w-0 break-words">
               <p class="font-semibold mb-1">
                 {% if message.tags == 'success' %}Acción completada{% endif %}
                 {% if message.tags == 'error' %}Atención{% endif %}

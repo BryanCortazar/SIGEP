@@ -1,6 +1,6 @@
 {% extends "ponente/base_pon.html" %}
 
-{% block title %}Ponente: Generar Constancia - SIGEP{% endblock %}
+{% block title %}Ponente: Generar Constancia - {{ sistema.nombre }}{% endblock %}
 {% block section_label %}Gestión{% endblock %}
 {% block section_title %}Mis Constancias{% endblock %}
 
@@ -190,7 +190,7 @@
                   <div class="h-10 mb-2 opacity-60 flex items-center justify-center text-slate-400 italic">Firma</div>
                   <div class="w-40 h-px bg-slate-300 mb-1"></div>
                   <p class="text-[10px] uppercase font-bold text-slate-500">Dr. Roberto Sánchez</p>
-                  <p class="text-[9px] text-slate-400">Director General SIGEP</p>
+                  <p class="text-[9px] text-slate-400">Director General {{ sistema.nombre }}</p>
                 </div>
                 <div class="flex flex-col items-center">
                   <div class="h-10 mb-2 opacity-60 flex items-center justify-center text-slate-400 italic">Firma</div>

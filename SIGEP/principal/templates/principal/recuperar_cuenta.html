@@ -4,7 +4,7 @@
 <head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-<title>SIGEP | Recuperar cuenta</title>
+<title>{{ sistema.nombre }} | Recuperar cuenta</title>
 
 <link rel="preconnect" href="https://fonts.googleapis.com"/>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
@@ -53,7 +53,7 @@ tailwind.config = {
         <div class="flex h-12 w-12 items-center justify-center rounded-lg bg-white/20 border border-white/30 text-white">
             <span class="material-symbols-outlined text-3xl">school</span>
         </div>
-        <h1 class="text-white text-2xl font-bold">SIGEP</h1>
+        <h1 class="text-white text-2xl font-bold">{{ sistema.nombre }}</h1>
     </div>
 
     <div class="relative z-10 max-w-lg">
@@ -68,8 +68,7 @@ tailwind.config = {
     <div class="relative z-10 flex items-center justify-between text-blue-100 text-sm">
         <p>© 2026 Sistema Universitario</p>
         <div class="flex gap-4">
-            <a href="#" class="hover:text-white">Soporte</a>
-            <a href="#" class="hover:text-white">Contacto</a>
+            {% if sistema.enlace_soporte %}<a href="{{ sistema.enlace_soporte }}" class="hover:text-white">Soporte</a>{% endif %}
         </div>
     </div>
 </div>
@@ -84,6 +83,9 @@ tailwind.config = {
     </p>
 </div>
 
+{% if not sistema.correo_habilitado %}
+<p class="rounded-md border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">La recuperación por correo no está disponible en este momento. {% if sistema.enlace_soporte %}Contacta a soporte para recuperar tu acceso.{% else %}Contacta a la administración para recuperar tu acceso.{% endif %}</p>
+{% else %}
 <form method="POST" action="{% url 'principal:recuperar' %}" class="space-y-4">
 {% csrf_token %}
 
@@ -104,6 +106,8 @@ tailwind.config = {
     </a>
 </div>
 </form>
+{% endif %}
+{% include "principal/components/soporte.html" %}
 
 </div>
 </div>

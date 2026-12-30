@@ -3,19 +3,21 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Sin permiso | SIGEP</title>
+  <title>Sin permiso | {{ sistema.nombre }}</title>
   <style>
     body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #f8fafc; color: #0f172a; font-family: "Public Sans", system-ui, sans-serif; }
     main { max-width: 28rem; margin: 1rem; padding: 2rem; background: #fff; border: 1px solid #e2e8f0; border-radius: 1rem; }
     h1 { margin: 0 0 .75rem; font-size: 1.375rem; }
     p { margin: 0 0 1.5rem; color: #475569; line-height: 1.6; }
     a { display: inline-block; padding: .75rem 1.25rem; border-radius: .75rem; background: #0f172a; color: #fff; text-decoration: none; font-weight: 600; }
+    p a { display: inline; padding: 0; background: none; color: #137fec; }
   </style>
 </head>
 <body>
   <main>
     <h1>No tienes permiso para esta acción</h1>
-    <p>El administrador no ha habilitado esta función para tu rol ({{ user.get_rol_display }}). Si la necesitas, solicítala a quien administra SIGEP.</p>
+    <p>El administrador no ha habilitado esta función para tu rol ({{ user.get_rol_display }}). Si la necesitas, solicítala a quien administra {{ sistema.nombre }}.</p>
+    {% include "principal/components/soporte.html" %}
     <a href="{{ panel_url }}">Volver a mi panel</a>
   </main>
 </body>

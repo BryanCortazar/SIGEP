@@ -5,10 +5,12 @@ import logging
 
 from django.conf import settings
 from django.contrib.auth.tokens import default_token_generator
-from django.core.mail import send_mail
+from django.core.mail import EmailMessage
 from django.urls import reverse
 from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
+
+from .configuracion import leer_configuracion
 
 logger = logging.getLogger(__name__)
 
@@ -23,16 +25,28 @@ def enlace_password(request, usuario) -> str:
 
 
 def enviar_enlace_password(request, usuario, asunto: str, introduccion: str) -> bool:
+    """Devuelve False si el correo está deshabilitado en Configuración o si falla el envío."""
+    sistema = leer_configuracion()
+    if not sistema.correo_habilitado:
+        return False
+
     horas = settings.PASSWORD_RESET_TIMEOUT // 3600
     cuerpo = (
         f"Hola {usuario.get_full_name()},\n\n"
         f"{introduccion}\n\n"
         f"{enlace_password(request, usuario)}\n\n"
         f"El enlace vence en {horas} horas y solo puede usarse una vez.\n\n"
-        f"— SIGEP"
     )
+    contacto = " · ".join(filter(None, (sistema.correo_soporte, sistema.telefono_soporte)))
+    if contacto:
+        cuerpo += f"¿Necesitas ayuda? Contacta a soporte: {contacto}\n\n"
+    cuerpo += f"— {sistema.nombre}"
+
     try:
-        send_mail(asunto, cuerpo, settings.DEFAULT_FROM_EMAIL, [usuario.email])
+        EmailMessage(
+            sistema.asunto(asunto), cuerpo, sistema.remitente, [usuario.email],
+            reply_to=[sistema.correo_soporte] if sistema.correo_soporte else None,
+        ).send()
         return True
     except Exception:
         logger.exception("No se pudo enviar el enlace de contraseña (usuario id=%s)", usuario.pk)

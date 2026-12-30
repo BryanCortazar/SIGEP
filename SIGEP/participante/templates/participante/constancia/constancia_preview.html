@@ -1,6 +1,6 @@
 {% extends "participante/base_part.html" %}
 
-{% block title %}Participante: Vista previa de constancia - SIGEP{% endblock %}
+{% block title %}Participante: Vista previa de constancia - {{ sistema.nombre }}{% endblock %}
 {% block section_label %}Participación{% endblock %}
 {% block section_title %}Vista previa de constancia{% endblock %}
 
@@ -55,7 +55,7 @@
   <section class="rounded-[28px] border border-slate-200 bg-white p-4 shadow-sm lg:p-8">
     <div class="certificate-sheet relative overflow-hidden rounded-[24px] border-[12px] border-blue-100 p-8 lg:p-14">
       <div class="pointer-events-none absolute inset-0 flex items-center justify-center opacity-[0.05]">
-        <div class="rotate-[-24deg] text-7xl font-extrabold tracking-[0.4em] text-slate-900 lg:text-9xl">SIGEP</div>
+        <div class="rotate-[-24deg] text-7xl font-extrabold tracking-[0.4em] text-slate-900 lg:text-9xl">{{ sistema.nombre }}</div>
       </div>
 
       <div class="relative">

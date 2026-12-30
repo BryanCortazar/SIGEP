@@ -88,7 +88,7 @@ class CuentasTests(TestCase):
         self.assertIn("/set-password/", mail.outbox[0].body)
 
     def test_admin_recibe_el_enlace_si_falla_el_correo(self):
-        with mock.patch("principal.correo.send_mail", side_effect=OSError), self.assertLogs("principal.correo"):
+        with mock.patch("principal.correo.EmailMessage.send", side_effect=OSError), self.assertLogs("principal.correo"):
             respuesta = self.crear_desde_panel()
         self.assertIn("/set-password/", " ".join(str(m) for m in get_messages(respuesta.wsgi_request)))
 

@@ -1,7 +1,7 @@
 {% extends "administrador/base_admin.html" %}
 {% load static %}
 
-{% block title %}Admin: Configuración - SIGEP{% endblock %}
+{% block title %}Admin: Configuración - {{ sistema.nombre }}{% endblock %}
 
 {% block extra_head %}
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet"/>
@@ -67,7 +67,7 @@
           </div>
 
           <h2 class="text-xl font-bold text-slate-900">{% firstof request.user.get_full_name request.user.username request.user.email %}</h2>
-          <p class="text-xs uppercase tracking-[0.18em] text-slate-400 font-semibold mt-1">Administrador SIGEP</p>
+          <p class="text-xs uppercase tracking-[0.18em] text-slate-400 font-semibold mt-1">Administrador {{ sistema.nombre }}</p>
         </div>
 
         <div class="mt-6 space-y-3 text-left">
@@ -245,18 +245,24 @@
           <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div class="space-y-2">
               <label class="block text-xs font-bold text-slate-500 uppercase tracking-wide">Nombre del sistema</label>
-              <input type="text" name="sistema_nombre" value="{{ cfg.sistema_nombre }}"
+              <input type="text" name="sistema_nombre" required maxlength="40" value="{{ form.sistema_nombre.value|default_if_none:'' }}"
                      class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm text-slate-800 focus:border-primary focus:ring-primary">
+              <p class="text-xs text-slate-500">Se muestra en todas las páginas, constancias, reportes y correos.</p>
+              {% for e in form.sistema_nombre.errors %}<p class="text-xs font-semibold text-red-600">{{ e }}</p>{% endfor %}
             </div>
             <div class="space-y-2">
               <label class="block text-xs font-bold text-slate-500 uppercase tracking-wide">Correo de soporte</label>
-              <input type="email" name="sistema_correo_soporte" value="{{ cfg.sistema_correo_soporte }}"
+              <input type="email" name="sistema_correo_soporte" value="{{ form.sistema_correo_soporte.value|default_if_none:'' }}"
                      class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm text-slate-800 focus:border-primary focus:ring-primary">
+              <p class="text-xs text-slate-500">Se muestra en el acceso, el registro y los correos. Vacío = no se muestra.</p>
+              {% for e in form.sistema_correo_soporte.errors %}<p class="text-xs font-semibold text-red-600">{{ e }}</p>{% endfor %}
             </div>
             <div class="space-y-2 md:col-span-2">
               <label class="block text-xs font-bold text-slate-500 uppercase tracking-wide">Teléfono de soporte</label>
-              <input type="text" name="sistema_telefono_soporte" value="{{ cfg.sistema_telefono_soporte }}"
+              <input type="text" name="sistema_telefono_soporte" maxlength="40" value="{{ form.sistema_telefono_soporte.value|default_if_none:'' }}"
                      class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm text-slate-800 focus:border-primary focus:ring-primary">
+              <p class="text-xs text-slate-500">Vacío = no se muestra.</p>
+              {% for e in form.sistema_telefono_soporte.errors %}<p class="text-xs font-semibold text-red-600">{{ e }}</p>{% endfor %}
             </div>
           </div>
 
@@ -265,31 +271,38 @@
               <h4 class="font-bold text-slate-900">Seguridad</h4>
               <div class="space-y-2">
                 <label class="block text-xs font-bold text-slate-500 uppercase tracking-wide">Máximo de intentos de login</label>
-                <input type="number" min="1" name="seguridad_max_intentos_login" value="{{ cfg.seguridad_max_intentos_login }}"
+                <input type="number" min="1" max="50" required name="seguridad_max_intentos_login" value="{{ form.seguridad_max_intentos_login.value|default_if_none:'' }}"
                        class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm text-slate-800 focus:border-primary focus:ring-primary">
+              {% for e in form.seguridad_max_intentos_login.errors %}<p class="text-xs font-semibold text-red-600">{{ e }}</p>{% endfor %}
               </div>
               <div class="space-y-2">
                 <label class="block text-xs font-bold text-slate-500 uppercase tracking-wide">Bloqueo en minutos</label>
-                <input type="number" min="1" name="seguridad_bloqueo_minutos" value="{{ cfg.seguridad_bloqueo_minutos }}"
+                <input type="number" min="1" max="1440" required name="seguridad_bloqueo_minutos" value="{{ form.seguridad_bloqueo_minutos.value|default_if_none:'' }}"
                        class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm text-slate-800 focus:border-primary focus:ring-primary">
+              {% for e in form.seguridad_bloqueo_minutos.errors %}<p class="text-xs font-semibold text-red-600">{{ e }}</p>{% endfor %}
               </div>
             </div>
 
             <div class="rounded-2xl border border-slate-200 p-5 space-y-4">
               <h4 class="font-bold text-slate-900">Notificaciones</h4>
               <label class="inline-flex items-center gap-3 cursor-pointer">
-                <input type="checkbox" name="notif_email_habilitado" class="rounded border-slate-300 text-primary focus:ring-primary" {% if cfg_bool.notif_email_habilitado %}checked{% endif %}>
+                <input type="checkbox" name="notif_email_habilitado" class="rounded border-slate-300 text-primary focus:ring-primary" {% if form.notif_email_habilitado.value %}checked{% endif %}>
                 <span class="text-sm text-slate-700">Habilitar correo saliente</span>
               </label>
+              <p class="text-xs text-slate-500">Si se deshabilita, la recuperación por correo no estará disponible y tendrás que entregar tú el enlace a las cuentas nuevas.</p>
               <div class="space-y-2">
                 <label class="block text-xs font-bold text-slate-500 uppercase tracking-wide">Correo remitente</label>
-                <input type="email" name="notif_email_remitente" value="{{ cfg.notif_email_remitente }}"
+                <input type="email" name="notif_email_remitente" value="{{ form.notif_email_remitente.value|default_if_none:'' }}"
                        class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm text-slate-800 focus:border-primary focus:ring-primary">
+              <p class="text-xs text-slate-500">Debe ser una cuenta autorizada por tu servidor de correo. Vacío = {{ remitente_servidor }}.</p>
+              {% for e in form.notif_email_remitente.errors %}<p class="text-xs font-semibold text-red-600">{{ e }}</p>{% endfor %}
               </div>
               <div class="space-y-2">
                 <label class="block text-xs font-bold text-slate-500 uppercase tracking-wide">Asunto base</label>
-                <input type="text" name="notif_email_asunto_base" value="{{ cfg.notif_email_asunto_base }}"
+                <input type="text" name="notif_email_asunto_base" maxlength="80" value="{{ form.notif_email_asunto_base.value|default_if_none:'' }}"
                        class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm text-slate-800 focus:border-primary focus:ring-primary">
+              <p class="text-xs text-slate-500">Texto inicial del asunto. Vacío = nombre del sistema.</p>
+              {% for e in form.notif_email_asunto_base.errors %}<p class="text-xs font-semibold text-red-600">{{ e }}</p>{% endfor %}
               </div>
             </div>
           </div>

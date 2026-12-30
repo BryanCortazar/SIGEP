@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections import Counter
 from datetime import datetime, timedelta
+from email.utils import parseaddr
 from functools import wraps
 from typing import Callable
 from urllib.parse import urlencode
@@ -13,6 +14,7 @@ from django.contrib.auth.models import Group, Permission
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
+from django.core.validators import validate_email
 from django.apps import apps
 from django.contrib.contenttypes.models import ContentType
 from django.db import transaction
@@ -23,12 +25,14 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.text import slugify
 
+from principal.configuracion import leer_configuracion
 from principal.correo import enlace_password, enviar_enlace_password
 from principal.cupo import error_de_cupo
 from principal.exportacion import EscritorCSV
 from principal.permisos import CATALOGO, codigos_de_rol, con_requeridos, nombre_grupo
 from principal.validadores import ValidadorArchivo
 
+from .forms import ConfiguracionForm
 from .models import AuditoriaLog, ConfiguracionSistema, Evento
 from .utils_auditoria import infer_audit_action_type, infer_audit_modulo, infer_audit_result, registrar_auditoria
 
@@ -223,6 +227,21 @@ def _set_full_name(u: User, full_name: str) -> None:
     # El panel captura el nombre en un solo campo; si no cambió, se conservan los apellidos separados.
     if full_name != u.get_full_name():
         u.asignar_nombre(full_name, "")
+
+
+def _entregar_enlace(request: HttpRequest, u: User, asunto: str, introduccion: str, hecho: str) -> None:
+    """Envía el enlace de contraseña o, si no se puede, se lo muestra al administrador."""
+    if enviar_enlace_password(request, u, asunto, introduccion):
+        messages.success(request, f"{hecho} Se envió un correo a {u.email} con el enlace para establecer su contraseña.")
+        return
+    motivo = (
+        "No se pudo enviar el correo." if leer_configuracion().correo_habilitado
+        else "El correo saliente está deshabilitado en Configuración."
+    )
+    messages.warning(
+        request,
+        f"{hecho} {motivo} Entrégale este enlace de un solo uso por un medio seguro: {enlace_password(request, u)}",
+    )
 
 
 def _audit(request: HttpRequest, accion: str, **kwargs) -> None:
@@ -681,6 +700,8 @@ def crear_usuario(request: HttpRequest):
     if request.method != "POST":
         return redirect("administrador:dashboard")
 
+    # El formulario está en el panel y en la página de usuarios; se regresa a la de origen.
+    destino = "administrador:usuarios" if request.POST.get("origen") == "usuarios" else "administrador:dashboard"
     nombre = (request.POST.get("nombre") or "").strip()
     email = (request.POST.get("email") or "").strip().lower()
     rol = (request.POST.get("rol") or "").strip().upper()
@@ -688,14 +709,31 @@ def crear_usuario(request: HttpRequest):
     roles_validos = _get_roles_disponibles()
     if not nombre or not email or rol not in roles_validos:
         messages.error(request, "Datos inválidos. Verifica nombre, correo y rol.")
-        return redirect("administrador:dashboard")
+        return redirect(destino)
 
-    if User.objects.filter(email=email).exists():
+    try:
+        validate_email(email)
+    except ValidationError:
+        messages.error(request, "El correo no es válido.")
+        return redirect(destino)
+
+    if User.objects.filter(email__iexact=email).exists():
         messages.error(request, "Ya existe un usuario con ese correo.")
-        return redirect("administrador:dashboard")
+        return redirect(destino)
 
     # username base: parte antes del @. Si ya existe, hacemos variante
-    base_username = email.split("@")[0]
+    elegido = (request.POST.get("username") or "").strip()
+    if elegido:
+        try:
+            User._meta.get_field("username").run_validators(elegido)
+        except ValidationError as exc:
+            messages.error(request, "Usuario no válido. " + " ".join(exc.messages))
+            return redirect(destino)
+        if User.objects.filter(username__iexact=elegido).exists():
+            messages.error(request, "Ese nombre de usuario ya está en uso.")
+            return redirect(destino)
+
+    base_username = elegido or email.split("@")[0]
     username = base_username
     i = 1
     while User.objects.filter(username=username).exists():
@@ -716,22 +754,16 @@ def crear_usuario(request: HttpRequest):
 
     _audit(request, f"USUARIOS | CREAR (DASHBOARD) | {u.username} ({u.email}) rol={rol}")
 
-    enviado = enviar_enlace_password(
+    sistema = leer_configuracion()
+    _entregar_enlace(
         request, u,
-        "SIGEP | Establece tu contraseña",
-        f"Se creó tu cuenta en SIGEP con el rol {_role_label(rol)}. "
+        "Establece tu contraseña",
+        f"Se creó tu cuenta en {sistema.nombre} con el rol {_role_label(rol)}. "
         "Para establecer tu contraseña, entra al siguiente enlace:",
+        "Usuario creado.",
     )
-    if enviado:
-        messages.success(request, f"Usuario creado. Se envió un correo a {email} para establecer contraseña.")
-    else:
-        messages.warning(
-            request,
-            "Usuario creado, pero no se pudo enviar el correo. Entrégale este enlace de un solo uso "
-            f"por un medio seguro: {enlace_password(request, u)}",
-        )
 
-    return redirect("administrador:dashboard")
+    return redirect(destino)
 
 
 # =========================
@@ -771,6 +803,19 @@ def usuarios(request: HttpRequest):
             u.save(update_fields=["is_active"])
             _audit(request, f"USUARIOS | TOGGLE | {u.username} activo={u.is_active}")
             messages.success(request, f"Estado actualizado para {u.username}.")
+            return redirect("administrador:usuarios")
+
+        if accion == "enlace":
+            if not u.is_active:
+                messages.error(request, "Activa la cuenta antes de generar un enlace de contraseña.")
+                return redirect("administrador:usuarios")
+            _audit(request, f"USUARIOS | ENLACE_PASSWORD | {u.username}")
+            _entregar_enlace(
+                request, u,
+                "Restablece tu contraseña",
+                "La administración generó un enlace para que restablezcas tu contraseña:",
+                "Enlace generado.",
+            )
             return redirect("administrador:usuarios")
 
         if accion == "rol":
@@ -1177,7 +1222,7 @@ def reporte_csv(request: HttpRequest):
     response["Content-Disposition"] = 'attachment; filename="reporte_sigep.csv"'
     writer = EscritorCSV(response)
 
-    writer.writerow(["SIGEP | REPORTE GENERAL"])
+    writer.writerow([f"{leer_configuracion().nombre} | REPORTE GENERAL"])
     writer.writerow(["Generado", timezone.localtime(timezone.now()).strftime("%Y-%m-%d %H:%M:%S")])
     writer.writerow([])
 
@@ -1230,64 +1275,31 @@ def reporte_csv(request: HttpRequest):
 # =========================
 @admin_required
 def configuracion(request: HttpRequest):
-    allowed_keys = {
-        "sistema_nombre": {"default": "SIGEP"},
-        "sistema_correo_soporte": {"default": ""},
-        "sistema_telefono_soporte": {"default": ""},
-
-        "seguridad_max_intentos_login": {"default": "5"},
-        "seguridad_bloqueo_minutos": {"default": "15"},
-
-        "notif_email_habilitado": {"default": "1"},
-        "notif_email_remitente": {"default": getattr(settings, "DEFAULT_FROM_EMAIL", "") or ""},
-        "notif_email_asunto_base": {"default": "SIGEP | Notificación"},
-    }
-
-    boolean_keys = {"notif_email_habilitado"}
-
-    def get_config_value(key: str) -> str:
-        obj = ConfiguracionSistema.objects.filter(clave=key).first()
-        if obj and obj.valor is not None:
-            return obj.valor
-        return allowed_keys[key]["default"]
-
-    def set_config_value(key: str, value: str) -> None:
-        ConfiguracionSistema.objects.update_or_create(
-            clave=key,
-            defaults={"valor": value, "actualizado_por": request.user},
-        )
+    actual = leer_configuracion()
 
     if request.method == "POST":
-        accion = (request.POST.get("accion") or "").strip()
-        if accion == "cancelar":
+        if (request.POST.get("accion") or "").strip() == "cancelar":
             return redirect("administrador:configuracion")
 
-        payload = {}
-        for key in allowed_keys.keys():
-            if key in boolean_keys:
-                payload[key] = "1" if request.POST.get(key) in ("on", "1", "true", "True") else "0"
-            else:
-                payload[key] = (request.POST.get(key) or "").strip()
-
-        def _to_int(s: str, fallback: int) -> int:
-            try:
-                return int(s)
-            except Exception:
-                return fallback
-
-        payload["seguridad_max_intentos_login"] = str(max(1, _to_int(payload["seguridad_max_intentos_login"], 5)))
-        payload["seguridad_bloqueo_minutos"] = str(max(1, _to_int(payload["seguridad_bloqueo_minutos"], 15)))
-
-        with transaction.atomic():
-            for k, v in payload.items():
-                set_config_value(k, v)
-
-        _audit(request, "CONFIGURACIÓN | GUARDAR | Se actualizaron parámetros del sistema")
-        messages.success(request, "Configuración guardada correctamente.")
-        return redirect("administrador:configuracion")
-
-    values = {k: get_config_value(k) for k in allowed_keys.keys()}
-    bools = {k: (values[k] == "1") for k in boolean_keys}
+        form = ConfiguracionForm(request.POST)
+        if form.is_valid():
+            cambios = {clave: valor for clave, valor in form.valores().items() if valor != actual.valores[clave]}
+            if not cambios:
+                messages.info(request, "No hay cambios por guardar.")
+                return redirect("administrador:configuracion")
+            with transaction.atomic():
+                for clave, valor in cambios.items():
+                    ConfiguracionSistema.objects.update_or_create(
+                        clave=clave, defaults={"valor": valor, "actualizado_por": request.user}
+                    )
+            _audit(request, f"CONFIGURACIÓN | GUARDAR | {', '.join(cambios)}"[:255])
+            messages.success(request, "Configuración guardada correctamente.")
+            return redirect("administrador:configuracion")
+        messages.error(request, "No se guardó la configuración. Revisa los campos marcados.")
+    else:
+        form = ConfiguracionForm(initial={
+            **actual.valores, "notif_email_habilitado": actual.correo_habilitado,
+        })
 
     historial = AuditoriaLog.objects.select_related("usuario").filter(
         accion__icontains="CONFIGURACIÓN"
@@ -1295,14 +1307,13 @@ def configuracion(request: HttpRequest):
 
     context = {
         "active": "configuracion",
-        "cfg": values,
-        "cfg_bool": bools,
+        "form": form,
+        "remitente_servidor": parseaddr(settings.DEFAULT_FROM_EMAIL)[1],
         "historial": historial,
         "usuario_actual": request.user,
-        "rol_label": request.user.get_rol_display() if hasattr(request.user, "get_rol_display") else getattr(request.user, "rol", "Administrador"),
+        "rol_label": request.user.get_rol_display(),
     }
     return render(request, "administrador/configuracion/configuracion.html", context)
-
 
 
 # =========================

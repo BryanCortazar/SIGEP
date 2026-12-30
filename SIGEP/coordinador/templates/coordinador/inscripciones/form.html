@@ -1,5 +1,5 @@
 {% extends "coordinador/base_coor.html" %}
-{% block title %}{% if modo == "editar" %}Editar{% else %}Nueva{% endif %} Inscripción - SIGEP{% endblock %}
+{% block title %}{% if modo == "editar" %}Editar{% else %}Nueva{% endif %} Inscripción - {{ sistema.nombre }}{% endblock %}
 
 {% block content %}
 <div class="max-w-3xl mx-auto space-y-6">

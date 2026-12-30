@@ -4,7 +4,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>SIGEP | Registro de Cuenta</title>
+  <title>{{ sistema.nombre }} | Registro de Cuenta</title>
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -41,7 +41,7 @@
         <div class="h-12 w-12 bg-white/20 rounded-lg flex items-center justify-center">
           <span class="material-symbols-outlined text-3xl">school</span>
         </div>
-        <h1 class="text-2xl font-bold">SIGEP</h1>
+        <h1 class="text-2xl font-bold">{{ sistema.nombre }}</h1>
       </div>
 
       <div>
@@ -51,7 +51,7 @@
 
       <div class="text-sm text-blue-200 flex justify-between">
         <span>© 2026 Sistema Universitario</span>
-        <span>Sobre nosotros · Contacto</span>
+        {% if sistema.enlace_soporte %}<a href="{{ sistema.enlace_soporte }}" class="hover:text-white">Soporte</a>{% endif %}
       </div>
     </div>
   </div>
@@ -133,6 +133,7 @@
           <a href="{% url 'principal:login' %}" class="text-slate-500 hover:text-primary">Cancelar</a>
         </div>
       </form>
+      {% include "principal/components/soporte.html" %}
     </div>
   </div>
 </div>

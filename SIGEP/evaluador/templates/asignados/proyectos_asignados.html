@@ -1,11 +1,11 @@
 {% extends "base_eval.html" %}
-{% block title %}Evaluador: Proyectos Asignados - SIGEP{% endblock %}
+{% block title %}Evaluador: Proyectos Asignados - {{ sistema.nombre }}{% endblock %}
 {% block content %}
 <div class="max-w-6xl mx-auto space-y-8">
   <div class="flex flex-col md:flex-row md:items-end md:justify-between gap-4">
     <div>
       <h2 class="text-3xl font-bold text-slate-900 tracking-tight">Proyectos Asignados</h2>
-      <p class="text-slate-500 text-lg">Listado de proyectos y ponencias asignados para evaluación en SIGEP.</p>
+      <p class="text-slate-500 text-lg">Listado de proyectos y ponencias asignados para evaluación en {{ sistema.nombre }}.</p>
     </div>
     <div class="flex gap-2">
       <a href="?estado=todos" class="px-4 py-2 rounded-xl border text-sm font-medium {% if filtro_estado == 'todos' %}bg-primary text-white border-primary{% else %}bg-white border-slate-200 text-slate-700{% endif %}">Todos</a>

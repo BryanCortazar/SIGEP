@@ -5,7 +5,7 @@
   <meta charset="utf-8"/>
   <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
 
-  <title>{% block title %}Ponente: Panel de Gestión - SIGEP{% endblock %}</title>
+  <title>{% block title %}Ponente: Panel de Gestión - {{ sistema.nombre }}{% endblock %}</title>
 
   <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
 
@@ -59,7 +59,7 @@
           <span class="material-symbols-outlined text-primary">school</span>
         </div>
         <div>
-          <h1 class="text-white text-xl font-bold leading-none">SIGEP</h1>
+          <h1 class="text-white text-xl font-bold leading-none">{{ sistema.nombre }}</h1>
           <p class="text-[11px] tracking-[0.2em] uppercase mt-1 text-slate-400">Panel Ponente</p>
         </div>
       </div>
@@ -187,7 +187,7 @@
 
         {% block footer %}
         <div class="mt-8 text-center">
-          <p class="text-xs text-slate-400 font-medium">© 2026 SIGEP - Sistema de Gestión de Eventos. Todos los derechos reservados.</p>
+          <p class="text-xs text-slate-400 font-medium">© 2026 {{ sistema.nombre }} - Sistema de Gestión de Eventos. Todos los derechos reservados.</p>
         </div>
         {% endblock %}
 

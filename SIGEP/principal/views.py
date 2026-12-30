@@ -19,6 +19,7 @@ from django.utils.http import url_has_allowed_host_and_scheme, urlsafe_base64_de
 from django.views.decorators.debug import sensitive_post_parameters
 
 from .backends import minutos_de_bloqueo
+from .configuracion import leer_configuracion
 from .correo import enviar_enlace_password
 from .models import SolicitudRecuperacionCuenta
 from .red import ip_cliente
@@ -230,6 +231,11 @@ def recuperar_cuenta_view(request):
     email = (request.POST.get("email") or "").strip().lower()
     form_data = {"email": email}
 
+    if not leer_configuracion().correo_habilitado:
+        # Se avisa a todos por igual; no revela si el correo está registrado.
+        messages.error(request, "La recuperación por correo no está disponible. Contacta a soporte.")
+        return _render_recuperar(request, form_data)
+
     if not email:
         messages.error(request, "Ingresa tu correo electrónico.")
         return _render_recuperar(request, form_data)
@@ -251,7 +257,7 @@ def recuperar_cuenta_view(request):
             )
             enviar_enlace_password(
                 request, user,
-                "SIGEP | Recupera tu cuenta",
+                "Recupera tu cuenta",
                 "Recibimos una solicitud para restablecer tu contraseña. Si no fuiste tú, "
                 "ignora este correo. Para continuar, entra al siguiente enlace:",
             )

@@ -669,7 +669,7 @@ def validar_pase_qr(request, token):
             None,
             None,
             es_valido=False,
-            motivo="El código QR no corresponde a un pase registrado en SIGEP.",
+            motivo="El código QR no corresponde a un pase registrado en el sistema.",
         ))
 
     proyecto = pase.proyecto
@@ -754,7 +754,7 @@ def descargar_constancia_pdf(request):
     })
 
     template = get_template("participante/constancia/constancia_pdf.html")
-    html = template.render(contexto)
+    html = template.render(contexto, request)
 
     response = HttpResponse(content_type="application/pdf")
     response["Content-Disposition"] = f'attachment; filename="constancia_participante_{proyecto.id}.pdf"'

@@ -885,7 +885,7 @@ def descargar_constancia_pdf(request, ponencia_id):
         "usuario": request.user,
         "fecha_emision": timezone.localdate(),
     })
-    html = template.render(contexto_pdf)
+    html = template.render(contexto_pdf, request)
 
     response = HttpResponse(content_type="application/pdf")
     response["Content-Disposition"] = f'attachment; filename="constancia_ponente_{ponencia.id}.pdf"'

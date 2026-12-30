@@ -79,7 +79,10 @@ class DocumentosEvaluadorTests(TestCase):
     def test_configuracion_ya_no_ofrece_opciones_sin_efecto(self):
         self.client.force_login(self.usuario("admin", "ADMIN"))
         url = reverse("administrador:configuracion")
-        self.client.post(url, {"seguridad_max_intentos_login": "7", "seguridad_requiere_2fa": "on"})
+        self.client.post(url, {
+            "sistema_nombre": "SIGEP", "seguridad_max_intentos_login": "7",
+            "seguridad_bloqueo_minutos": "15", "seguridad_requiere_2fa": "on",
+        })
         pagina = self.client.get(url)
         self.assertContains(pagina, 'value="7"')
         self.assertNotContains(pagina, "2fa")

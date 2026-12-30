@@ -1,0 +1,7 @@
+{% if sistema.enlace_soporte %}
+<p class="text-center text-sm text-slate-500">¿Necesitas ayuda? Contacta a soporte:
+  {% if sistema.correo_soporte %}<a href="mailto:{{ sistema.correo_soporte }}" class="text-primary hover:underline">{{ sistema.correo_soporte }}</a>{% endif %}
+  {% if sistema.correo_soporte and sistema.telefono_soporte %}·{% endif %}
+  {% if sistema.telefono_soporte %}<a href="tel:{{ sistema.telefono_enlace }}" class="text-primary hover:underline">{{ sistema.telefono_soporte }}</a>{% endif %}
+</p>
+{% endif %}

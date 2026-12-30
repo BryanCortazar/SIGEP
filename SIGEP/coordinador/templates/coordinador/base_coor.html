@@ -4,7 +4,7 @@
   <meta charset="utf-8"/>
   <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
 
-  <title>{% block title %}Coordinador: Panel de Gestión - SIGEP{% endblock %}</title>
+  <title>{% block title %}Coordinador: Panel de Gestión - {{ sistema.nombre }}{% endblock %}</title>
 
   <!-- Tailwind (misma carga que tu diseño original) -->
   <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
@@ -77,7 +77,7 @@
 
         {% block footer %}
         <div class="mt-8 text-center">
-          <p class="text-xs text-slate-400 font-medium">© 2026 SIGEP - Sistema de Gestión de Eventos. Todos los derechos reservados.</p>
+          <p class="text-xs text-slate-400 font-medium">© 2026 {{ sistema.nombre }} - Sistema de Gestión de Eventos. Todos los derechos reservados.</p>
         </div>
         {% endblock %}
 
